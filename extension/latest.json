@@ -1,8 +1,8 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.0",
-  "built": "2026-12-22T16:24:27Z",
+  "version": "6.6.1",
+  "built": "2026-12-22T18:41:28Z",
   "files": [
     {
       "path": "background.js",
@@ -16,8 +16,8 @@
     },
     {
       "path": "guard.js",
-      "sha256": "e2c511a7e3e048ec7b5e216bf5723a4cb8a9609d620945084aed9a087e1fd807",
-      "size": 4082
+      "sha256": "51817310912e70026d605596721a0260b6d7c6dbb7137839a6a2eb3ef5c0419e",
+      "size": 4351
     },
     {
       "path": "heal.js",
@@ -81,7 +81,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "3d43fc1c1fe029710041c62d5a84d4a2db98de8312fefd775e60ffdc65b28238",
+      "sha256": "98fa4786b3739eaffa8f68783988b1dd5c3f4422ce2843e46831be9013290744",
       "size": 1431
     },
     {
@@ -106,8 +106,8 @@
     },
     {
       "path": "popup.js",
-      "sha256": "081f30a3ec53c08d292ffe6cc0aa37ee325b784a2ef11b6bf44a9f5c6c3c8039",
-      "size": 15550
+      "sha256": "4dec72809879001bbf0500cec7382fe9dcf7501606f28eb521395129ea104b7c",
+      "size": 15594
     },
     {
       "path": "reply.js",
@@ -131,8 +131,8 @@
     },
     {
       "path": "update.js",
-      "sha256": "e2292ee7a9099c8bc686e8b89ef11ac4ae4efadb9b1b9d0767d215d1d9a37d91",
-      "size": 7421
+      "sha256": "1b5a164f552bcfff06bd239af20758b6fd8fcbc676331d7f79881d314ac5268f",
+      "size": 7990
     },
     {
       "path": "wa.js",
@@ -149,5 +149,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "Smart refresh: Facebook tabs are no longer reloaded every 5 minutes. A tab is refreshed only when it falls asleep, plus one safety refresh every 20 minutes per tab, spread over all laptops"
+  "note": "Short waits: every Chrome profile updates within about 20 minutes (ad work and replies no longer hold an update for hours); the hello tells the Assistant who waits and why. Smart refresh of 6.6.0 unchanged"
 }

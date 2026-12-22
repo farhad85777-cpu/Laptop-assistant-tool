@@ -3,8 +3,8 @@
 // reloaded over text that somebody has typed or on a tab that was used a moment ago. The page side answers
 // "mmPing" with how long ago it was touched and whether it holds typed text (healpage.js).
 const MM_QUIET_MS = 10 * 60 * 1000; // a tab used in the last 10 minutes is left alone (hidden-tab refresh, refresh after an update)
-const MM_AD_STALE_MS = 2 * 3600 * 1000; // an ad tab that nobody touched for 2 hours (and holds no typed text) no longer holds an update back
-const MM_AD_WAIT_MS = 12 * 3600 * 1000; // the longest an update waits for ad work to end
+const MM_AD_STALE_MS = 5 * 60 * 1000; // an ad tab that was used or opened in the last 5 minutes holds an update back for a moment (6.5.1: was 2 hours)
+const MM_AD_WAIT_MS = 20 * 60 * 1000; // the longest an update waits for ad work to end (6.5.1: was 12 hours - half of the profiles were never updated)
 
 // Address of a page where an ad is made or changed (Create listing, edit an ad). withSelling: also the Selling page.
 // Works with or without a closing slash, a ?query or a #part.
@@ -61,9 +61,11 @@ async function mmTabSafeToReload(tabId, withSelling, deadToo) {
   return true;
 }
 
-// true when somebody is working on an ad in this profile: an ad page that holds typed text, was touched in the last
-// 2 hours, is still loading, or is from an older helper that cannot tell. An ad page that does not answer at all
-// (its helper died in an earlier reload) cannot be harmed by a reload any more and does not count.
+// true when somebody is working on an ad in this profile RIGHT NOW: an ad page that was touched or opened in the last
+// 5 minutes, is still loading, or is from an older helper that cannot tell. Typed text that has been left alone for
+// a while does not count (6.5.1): reloading the extension does not touch the page or its text, and the page is never
+// refreshed over typed text (healpage.js). An ad page that does not answer at all (its helper died in an earlier
+// reload) cannot be harmed by a reload any more and does not count.
 async function mmAdWorkGoingOn() {
   const tabs = await chrome.tabs.query({ url: FB_URLS });
   for (const t of tabs) {
@@ -73,8 +75,8 @@ async function mmAdWorkGoingOn() {
       if (t.status !== "complete") return true;
       continue;
     }
-    if (u.draft || u.idleMs === null) return true;
-    if (Math.min(u.idleMs, u.loadedMs === null ? u.idleMs : u.loadedMs) < MM_AD_STALE_MS) return true; // used, or just opened, in the last 2 hours
+    if (u.idleMs === null) return true;
+    if (Math.min(u.idleMs, u.loadedMs === null ? u.idleMs : u.loadedMs) < MM_AD_STALE_MS) return true; // used, or just opened, in the last 5 minutes
   }
   return false;
 }

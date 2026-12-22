@@ -1,15 +1,18 @@
-// Auto-update, extension side (6.4.0; careful with ad work and typed text since 6.4.4).
+// Auto-update, extension side (6.4.0; careful with ad work and typed text since 6.4.4; short waits since 6.5.1).
 // The Laptop Assistant (a Windows program) downloads the signed files into this folder. This part only
 //  - notices that the version on the disk changed,
-//  - reloads the extension at a quiet moment (never while an ad is being made or a reply is going out),
+//  - reloads the extension at a quiet moment: it waits at most 20 minutes for ad work and 15 minutes for a reply that is going out, then reloads
+//    anyway (6.5.1; before, it waited up to 12 hours and about half of the profiles never got the update). A reload does not touch the open pages or typed text,
+//  - tells the Assistant which profiles still wait and why (hello "wait"),
 //  - refreshes the Facebook tabs afterwards (their old scripts stop working after a reload) through the one refresh queue (rq.js, 6.5.0), but never an ad page,
 //    never a tab that holds typed text or was used a moment ago. A tab that was open during the reload cannot be asked any more:
 //    it refreshes itself when it is quiet and holds no typed text (healpage.js), heal.js steps in after 10 minutes,
 //  - tells the Assistant on this laptop "I started fine" (127.0.0.1:3791), so it can roll back a broken update.
 const UPD_HELPER = "http://127.0.0.1:3791";
 const UPD_MIN_SEEN_MS = 60 * 1000; // the new version must be on the disk for a minute (files are still being copied before that)
-const UPD_MAX_WAIT_MS = 4 * 3600 * 1000; // a profile that is busy with a reply waits at most 4 hours, then reloads anyway
-// (a profile where somebody works on an ad waits longer: MM_AD_WAIT_MS in guard.js)
+const UPD_MAX_WAIT_MS = 15 * 60 * 1000; // a profile that is busy with a reply waits at most 15 minutes, then reloads anyway (6.5.1: was 4 hours)
+// (a profile where somebody works on an ad waits at most MM_AD_WAIT_MS = 20 minutes, see guard.js)
+const UPD_SLOT_FRESH_MS = 10 * 60 * 1000; // ad tabs opened by "Open all in tabs" in the last 10 minutes may still be filled in (6.5.1: was 2 hours)
 let updBusy = false;
 
 async function updHelper(method, path, body) {
@@ -52,8 +55,8 @@ async function updIdle() {
     const s = await chrome.storage.local.get(["waOutbox"]);
     if ((s.waOutbox || []).length) why = "busy"; // a reply is waiting to go out
     const slots = await tabSlots();
-    if (Object.keys(slots).some((k) => Date.now() - ((slots[k] && slots[k].at) || 0) < MM_AD_STALE_MS)) why = "ad"; // ad tabs opened by "Open all in tabs" in the last 2 hours are still open
-    if (await mmAdWorkGoingOn()) why = "ad"; // an ad page with typed text or used in the last 2 hours
+    if (Object.keys(slots).some((k) => Date.now() - ((slots[k] && slots[k].at) || 0) < UPD_SLOT_FRESH_MS)) why = "ad"; // ad tabs opened by "Open all in tabs" in the last 10 minutes may still be filled in
+    if (await mmAdWorkGoingOn()) why = "ad"; // an ad page used or opened in the last 5 minutes
   } catch (e) {
     return "busy";
   }
@@ -63,9 +66,10 @@ async function updIdle() {
 async function updHello(kind, extra) {
   const id = await identity();
   const st = await libLoad();
-  const s = await chrome.storage.local.get(["mmUpdSeen"]);
+  const s = await chrome.storage.local.get(["mmUpdSeen", "mmUpdWait"]);
+  const pend = s.mmUpdSeen && s.mmUpdSeen.v !== VERSION;
   const body = Object.assign(
-    { kind: kind, v: VERSION, installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: st.settings.idNo || 0, pending: s.mmUpdSeen && s.mmUpdSeen.v !== VERSION ? s.mmUpdSeen.v : "", at: Date.now() },
+    { kind: kind, v: VERSION, installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: st.settings.idNo || 0, pending: pend ? s.mmUpdSeen.v : "", wait: pend ? s.mmUpdWait || "" : "", at: Date.now() },
     extra || {}
   );
   await chrome.storage.local.set({ mmHelloAt: Date.now() });

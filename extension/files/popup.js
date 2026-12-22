@@ -213,7 +213,7 @@
       const h = upd.helper;
       if (upd.pending) {
         t = "Update " + upd.pending + " is ready";
-        s = upd.waiting === "ad" ? "Waiting: an ad is being made here. It installs when you are done." : "It installs at a quiet moment (no ad or reply in progress).";
+        s = upd.waiting === "ad" ? "Waiting: an ad is being worked on here. It installs in a few minutes (at most 20) even if the page stays open." : "It installs at a quiet moment (a few minutes, at most 15).";
       } else if (h && h.paused) {
         t = "Auto-update is paused";
         s = "Switched off on this laptop by the admin. Version " + upd.version + ".";
