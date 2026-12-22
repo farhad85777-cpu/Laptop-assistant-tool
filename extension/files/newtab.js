@@ -1,9 +1,12 @@
-// 6.6.8 - 6.6.11: a new tab opens the Marketplace dashboard by itself.
+// 6.6.8 - 6.6.12: a new tab opens the Marketplace dashboard by itself.
 // The extension looks at a tab the moment YOU open it (Ctrl+T, the + button, a new window) and, if it is Chrome's empty
 // new-tab page, sends it to the dashboard. At the start of Chrome, and when a new window opens, the same is done for a window
 // whose ONLY tab is empty (the new-tab page, or a plain about:blank page when Chrome is set to start with one).
 // Nothing else is touched: not the tabs this extension opens itself (they have an address from the start), not tabs that
 // Chrome restores, not a tab where an address was already typed, not incognito, not small pop-up windows.
+// 6.6.12: when a Chrome profile starts (or a window opens) and NO Facebook / Messenger tab exists in the profile, the dashboard is
+// opened whatever the first page is (a launcher page, a start page of any kind): it replaces an empty page that is alone in its
+// window, or comes as a tab of its own (in front unless the first page is an ordinary website, e.g. a link from another program).
 // Switch: "New tab" on the status page (default on). Imported by background.js (service worker).
 const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/you/dashboard";
 const NT_BLANK_RE = /^(chrome:\/\/(newtab|new-tab-page|new-tab-page-third-party)(\/|\?|#|$)|chrome-search:\/\/(local-ntp|most-visited)\/|chrome-untrusted:\/\/new-tab-page)/i;
@@ -56,7 +59,13 @@ async function ntCount() {
 // What the last look found, for the status page: only the kind of page (never an address that was typed) and what was done.
 async function ntNote(what, result) {
   try {
-    await chrome.storage.local.set({ ntLast: { at: Date.now(), what: String(what || "").slice(0, 40), result: String(result || "").slice(0, 60) } });
+    const e1 = { at: Date.now(), what: String(what || "").slice(0, 40), result: String(result || "").slice(0, 60) };
+    const s = await chrome.storage.local.get(["ntLog"]);
+    let log = Array.isArray(s.ntLog) ? s.ntLog.slice(-8) : [];
+    log = log.filter((x) => !(x && x.what === e1.what && x.result === e1.result)); // the same look again: only the time moves on
+    log.push(e1);
+    while (log.length > 8) log.shift();
+    await chrome.storage.local.set({ ntLast: e1, ntLog: log }); // ntLog: the last 8 looks, for the status page
   } catch (e) {
     /* only a note */
   }
@@ -73,11 +82,11 @@ function ntKind(t) {
     return "a page with an address";
   }
 }
-// a note about a page that was left alone: only when nothing more important was noted in the last minute
+// a note about a page that was left alone: not when the dashboard was opened in the last minute (that note is the important one)
 async function ntNoteSoft(what, result) {
   try {
     const s = await chrome.storage.local.get(["ntLast"]);
-    if (s.ntLast && Date.now() - s.ntLast.at < 60000) return;
+    if (s.ntLast && Date.now() - s.ntLast.at < 60000 && /dashboard/.test(String(s.ntLast.result))) return;
   } catch (e) {
     /* go on */
   }
@@ -136,53 +145,139 @@ async function ntHandleOne(tab, opts) {
 
 // Looks at the tab in front of one window (the list comes from windows.getAll / windows.get with populate).
 async function ntLook(w, diag) {
+  let any = false;
   try {
-    if (!w || (w.type && w.type !== "normal")) return;
+    if (!w || (w.type && w.type !== "normal")) return false;
     const tabs = w.tabs || [];
     for (const t of tabs) {
       if (!t || !t.active) continue;
       const done = await ntHandle(t, { sole: tabs.length === 1 });
+      if (done) any = true;
       if (!done && diag && !t.incognito) await ntNoteSoft("start: " + ntKind(t), tabs.length === 1 ? "left alone" : "left alone (" + tabs.length + " tabs)");
     }
   } catch (e) {
     /* the normal page stays */
   }
+  return any;
 }
-async function ntSweep() {
+
+// ---- 6.6.12: the profile has no Facebook tab at all ----
+let ntOpenedMem = 0;
+function ntIsFbTab(t) {
+  return /^https:\/\/([a-z0-9-]+\.)?(facebook\.com|messenger\.com)(\/|$|\?|#)/i.test(String((t && (t.url || t.pendingUrl)) || ""));
+}
+// "web": an ordinary website (a link from another program, a start page like google.com): never pushed aside. "start": anything else
+// (empty, Chrome's own pages, a launcher file, another extension's page).
+function ntFrontKind(t) {
+  const u = String((t && (t.pendingUrl || t.url)) || "");
+  return /^https?:\/\//i.test(u) && !ntIsBlank(u) ? "web" : "start";
+}
+async function ntRecentlyOpened() {
+  if (ntOpenedMem && Date.now() - ntOpenedMem < 90000) return true;
   try {
-    const wins = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
-    for (const w of wins || []) await ntLook(w, true);
+    const s = await chrome.storage.session.get(["ntOpenedAt"]);
+    return !!s.ntOpenedAt && Date.now() - s.ntOpenedAt < 90000;
   } catch (e) {
-    /* the normal page stays */
+    return false;
   }
 }
-async function ntWindow(id) {
+async function ntAllTabs() {
+  const wins = (await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] })) || [];
+  const tabs = [];
+  for (const w of wins) for (const t of w.tabs || []) if (t && !t.incognito) tabs.push(t);
+  return { wins: wins, tabs: tabs };
+}
+// targetId: the window that has just opened (null = look at all). allowCreate: a tab may be made (not in the very first look: Chrome
+// may still be restoring the old tabs). noWeb: a window that shows an ordinary website is left alone.
+async function ntEnsure(targetId, allowCreate, noWeb) {
   try {
-    await ntLook(await chrome.windows.get(id, { populate: true }));
+    const cur = await ntAllTabs();
+    let sent = false;
+    for (const w of cur.wins) {
+      if (targetId !== null && targetId !== undefined && w.id !== targetId) continue;
+      if (await ntLook(w, true)) sent = true;
+    }
+    if (sent) return true; // an empty page went to the dashboard
+    const s = await chrome.storage.local.get(["newTabDash", "ntUrl"]);
+    if (s.newTabDash === false) return false;
+    if (cur.tabs.some(ntIsFbTab)) {
+      await ntNoteSoft("start", "Facebook is already open");
+      return false;
+    }
+    if (!allowCreate || !cur.tabs.length) return false;
+    if (await ntRecentlyOpened()) return false;
+    let w = null;
+    if (targetId !== null && targetId !== undefined) w = cur.wins.find((x) => x.id === targetId) || null;
+    if (!w) w = cur.wins.find((x) => x.focused && (x.tabs || []).length) || cur.wins.find((x) => (x.tabs || []).length) || null;
+    if (!w) return false;
+    const front = (w.tabs || []).find((t) => t.active) || (w.tabs || [])[0];
+    const kind = ntFrontKind(front);
+    if (noWeb && kind === "web") {
+      await ntNoteSoft("window: " + ntKind(front), "an ordinary website: left alone");
+      return false;
+    }
+    // once more, right now: Chrome may have brought the old Facebook tabs back in the meantime
+    if ((await ntAllTabs()).tabs.some(ntIsFbTab)) return false;
+    ntOpenedMem = Date.now();
+    try {
+      await chrome.storage.session.set({ ntOpenedAt: ntOpenedMem });
+    } catch (e) {
+      /* the memory copy is enough */
+    }
+    await chrome.tabs.create({ url: ntAddress(s.ntUrl), active: kind !== "web", windowId: w.id });
+    await ntCount();
+    await ntNote("start: " + ntKind(front), "no Facebook tab: dashboard opened" + (kind === "web" ? " behind it" : ""));
+    return true;
   } catch (e) {
-    /* window already closed */
+    await ntNote("start", "not done: " + String((e && e.message) || e).slice(0, 40));
+    return false;
   }
+}
+async function ntSweep(allowCreate) {
+  await ntEnsure(null, !!allowCreate, false);
+}
+async function ntWindow(id, allowCreate) {
+  await ntEnsure(id, !!allowCreate, true);
 }
 
 // Chrome has just started: its first tab was made before this extension was running, so no event was seen for it.
 // Four short looks after the start, the first one within 2 seconds (a window can open a little late).
 try {
   chrome.runtime.onStartup.addListener(() => {
-    setTimeout(ntSweep, 1500);
-    setTimeout(ntSweep, 4000);
-    setTimeout(ntSweep, 10000);
-    setTimeout(ntSweep, 25000);
+    ntNote("profile start", "seen by the extension");
+    setTimeout(() => ntSweep(false), 1500); // the first look only sends an empty page on; it makes no tab (old tabs may still be coming back)
+    setTimeout(() => ntSweep(true), 4000);
+    setTimeout(() => ntSweep(true), 10000);
+    setTimeout(() => ntSweep(true), 25000);
   });
 } catch (e) {
   /* no start event */
 }
+// A second way to notice the start of a profile, in case the start event does not come: the first time this script runs in a
+// browser session (the session memory is empty then; it is also empty after the extension was reloaded by an update).
+async function ntBoot() {
+  try {
+    const s = await chrome.storage.session.get(["ntBoot"]);
+    if (s.ntBoot) return false;
+    await chrome.storage.session.set({ ntBoot: Date.now() });
+    await ntNote("extension started", "seen by the extension");
+    setTimeout(() => ntSweep(false), 1500);
+    setTimeout(() => ntSweep(true), 4000);
+    setTimeout(() => ntSweep(true), 10000);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+ntBoot();
 // A new window (Chrome opened again from the shortcut while it was still running in the background, or Ctrl+N).
 try {
   chrome.windows.onCreated.addListener((w) => {
     try {
       if (!w || w.id === undefined) return;
-      setTimeout(() => ntWindow(w.id), 1500);
-      setTimeout(() => ntWindow(w.id), 6000);
+      ntNoteSoft("window opened", "seen by the extension");
+      setTimeout(() => ntWindow(w.id, false), 1500);
+      setTimeout(() => ntWindow(w.id, true), 6000);
     } catch (e) {
       /* never stops the extension */
     }
