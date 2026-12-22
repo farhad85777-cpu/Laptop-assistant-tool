@@ -1,8 +1,8 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.10",
-  "built": "2026-12-22T20:48:53Z",
+  "version": "6.6.11",
+  "built": "2026-12-22T21:02:27Z",
   "files": [
     {
       "path": "background.js",
@@ -81,23 +81,23 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "e12596a177c2f4ad091da76361d2f28eb46d8884d37697f72e9924c1bb55b2e5",
+      "sha256": "f4c3f5a74e1987dd8cb1c6380b26052cf8c76d858c4ad6277196ac414f490425",
       "size": 1469
     },
     {
       "path": "newtab.js",
-      "sha256": "781e3a60b635fad9fcceba831c69a8703bf15116b9cf80ac6f3e0ec69fb5ba09",
-      "size": 7536
+      "sha256": "bb80a86ab999b5069946374ac7311c221b52fa944c2d524ba88ec3516a43e1ee",
+      "size": 8781
     },
     {
       "path": "options.html",
-      "sha256": "541fdc7e4dbb0a8d4e9402274dc8f5749933991a6d2332d02597c76069555149",
-      "size": 10295
+      "sha256": "12753299919a717ec450161bde51bb300e8b6761ba74df1e60f5d2197f47e3f8",
+      "size": 10329
     },
     {
       "path": "options.js",
-      "sha256": "5ac46e32371f64d3cd05d833ddbe7486dfdce466ac0be3e089861fc1e8623614",
-      "size": 13144
+      "sha256": "a062a8728c4c8d53677690c9d1f6949e9d946476bdbda9eb2905f0a27b08af39",
+      "size": 13153
     },
     {
       "path": "popup.css",
@@ -159,5 +159,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.10: an empty about:blank page alone in a window, and a new window, also go to the Marketplace Selling page; the status page shows what the last empty page was"
+  "note": "6.6.11: the dashboard link https://www.facebook.com/marketplace/you/dashboard is the address of the new tab; an empty start page (new tab, about:blank, another extension's start page) goes there within 2 seconds of a profile opening; the status page tells what the first page was"
 }

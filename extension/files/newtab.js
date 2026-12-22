@@ -1,11 +1,11 @@
-// 6.6.8 / 6.6.9 / 6.6.10: a new tab opens the Marketplace dashboard (the Selling page) by itself.
+// 6.6.8 - 6.6.11: a new tab opens the Marketplace dashboard by itself.
 // The extension looks at a tab the moment YOU open it (Ctrl+T, the + button, a new window) and, if it is Chrome's empty
 // new-tab page, sends it to the dashboard. At the start of Chrome, and when a new window opens, the same is done for a window
 // whose ONLY tab is empty (the new-tab page, or a plain about:blank page when Chrome is set to start with one).
 // Nothing else is touched: not the tabs this extension opens itself (they have an address from the start), not tabs that
 // Chrome restores, not a tab where an address was already typed, not incognito, not small pop-up windows.
 // Switch: "New tab" on the status page (default on). Imported by background.js (service worker).
-const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/you/selling";
+const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/you/dashboard";
 const NT_BLANK_RE = /^(chrome:\/\/(newtab|new-tab-page|new-tab-page-third-party)(\/|\?|#|$)|chrome-search:\/\/(local-ntp|most-visited)\/|chrome-untrusted:\/\/new-tab-page)/i;
 const NT_FRESH_MS = 4000; // a tab that was created this moment may still be empty and become the new-tab page a moment later
 const ntFresh = new Map(); // tabId -> when it was created
@@ -17,6 +17,17 @@ function ntIsBlank(url) {
 // a plain empty page: only ever sent on when it is the one and only tab of a window (see ntEmpty)
 function ntIsBare(url) {
   return /^about:blank\/?$/i.test(String(url || "").trim());
+}
+// the page of ANOTHER extension (a new-tab page that a speed-dial extension puts in place of Chrome's own): same rule as about:blank
+function ntIsOtherExt(url) {
+  const m = /^chrome-extension:\/\/([a-p]{32})\//i.exec(String(url || ""));
+  let me = "";
+  try {
+    me = String(chrome.runtime.id || "").toLowerCase();
+  } catch (e) {
+    me = "";
+  }
+  return !!m && m[1].toLowerCase() !== me;
 }
 
 // The address to open: the one typed on the status page when it is a Facebook address, else the Selling page.
@@ -54,7 +65,23 @@ function ntKind(t) {
   const u = String((t && (t.pendingUrl || t.url)) || "");
   if (ntIsBlank(u)) return "new-tab page";
   if (ntIsBare(u)) return "about:blank";
-  return "a page with an address";
+  if (ntIsOtherExt(u)) return "another extension's page";
+  try {
+    const x = new URL(u);
+    return "page at " + (/^https?:$/.test(x.protocol) ? x.host : x.protocol + "//" + x.host);
+  } catch (e) {
+    return "a page with an address";
+  }
+}
+// a note about a page that was left alone: only when nothing more important was noted in the last minute
+async function ntNoteSoft(what, result) {
+  try {
+    const s = await chrome.storage.local.get(["ntLast"]);
+    if (s.ntLast && Date.now() - s.ntLast.at < 60000) return;
+  } catch (e) {
+    /* go on */
+  }
+  await ntNote(what, result);
 }
 
 // Is this tab an empty page that may be sent on? sole: it is the only tab of its window (the caller has seen that).
@@ -62,7 +89,7 @@ function ntEmpty(t, sole) {
   if (!t) return false;
   if (t.pendingUrl && !ntIsBlank(t.pendingUrl)) return false; // an address is already on its way
   if (ntIsBlank(t.url) || ntIsBlank(t.pendingUrl)) return true;
-  return !!sole && ntIsBare(t.url) && !t.pendingUrl && !t.openerTabId; // about:blank: only alone in its window and not made by a page
+  return !!sole && (ntIsBare(t.url) || ntIsOtherExt(t.url)) && !t.pendingUrl && !t.openerTabId; // about:blank or another extension's start page: only alone in its window and not made by a page
 }
 
 // tab: what Chrome told us about the tab. opts.sole: it is the only tab of its window.
@@ -108,12 +135,14 @@ async function ntHandleOne(tab, opts) {
 }
 
 // Looks at the tab in front of one window (the list comes from windows.getAll / windows.get with populate).
-async function ntLook(w) {
+async function ntLook(w, diag) {
   try {
     if (!w || (w.type && w.type !== "normal")) return;
     const tabs = w.tabs || [];
     for (const t of tabs) {
-      if (t && t.active) await ntHandle(t, { sole: tabs.length === 1 });
+      if (!t || !t.active) continue;
+      const done = await ntHandle(t, { sole: tabs.length === 1 });
+      if (!done && diag && !t.incognito) await ntNoteSoft("start: " + ntKind(t), tabs.length === 1 ? "left alone" : "left alone (" + tabs.length + " tabs)");
     }
   } catch (e) {
     /* the normal page stays */
@@ -122,7 +151,7 @@ async function ntLook(w) {
 async function ntSweep() {
   try {
     const wins = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
-    for (const w of wins || []) await ntLook(w);
+    for (const w of wins || []) await ntLook(w, true);
   } catch (e) {
     /* the normal page stays */
   }
@@ -136,10 +165,11 @@ async function ntWindow(id) {
 }
 
 // Chrome has just started: its first tab was made before this extension was running, so no event was seen for it.
-// Three short looks after the start (a window can open a little late).
+// Four short looks after the start, the first one within 2 seconds (a window can open a little late).
 try {
   chrome.runtime.onStartup.addListener(() => {
-    setTimeout(ntSweep, 3000);
+    setTimeout(ntSweep, 1500);
+    setTimeout(ntSweep, 4000);
     setTimeout(ntSweep, 10000);
     setTimeout(ntSweep, 25000);
   });
