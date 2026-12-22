@@ -1,14 +1,15 @@
-// 6.6.8 - 6.6.12: a new tab opens the Marketplace dashboard by itself.
+// 6.6.8 - 6.6.13: a new tab opens the Marketplace Inbox by itself (6.6.8 - 6.6.12: the Selling dashboard).
+// 6.6.13: the start page is the Inbox (it shows the chat list, so no extra Messenger tab has to be opened to read new chats).
 // The extension looks at a tab the moment YOU open it (Ctrl+T, the + button, a new window) and, if it is Chrome's empty
-// new-tab page, sends it to the dashboard. At the start of Chrome, and when a new window opens, the same is done for a window
+// new-tab page, sends it to the start page. At the start of Chrome, and when a new window opens, the same is done for a window
 // whose ONLY tab is empty (the new-tab page, or a plain about:blank page when Chrome is set to start with one).
 // Nothing else is touched: not the tabs this extension opens itself (they have an address from the start), not tabs that
 // Chrome restores, not a tab where an address was already typed, not incognito, not small pop-up windows.
-// 6.6.12: when a Chrome profile starts (or a window opens) and NO Facebook / Messenger tab exists in the profile, the dashboard is
+// 6.6.12: when a Chrome profile starts (or a window opens) and NO Facebook / Messenger tab exists in the profile, the start page is
 // opened whatever the first page is (a launcher page, a start page of any kind): it replaces an empty page that is alone in its
 // window, or comes as a tab of its own (in front unless the first page is an ordinary website, e.g. a link from another program).
 // Switch: "New tab" on the status page (default on). Imported by background.js (service worker).
-const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/you/dashboard";
+const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/inbox/";
 const NT_BLANK_RE = /^(chrome:\/\/(newtab|new-tab-page|new-tab-page-third-party)(\/|\?|#|$)|chrome-search:\/\/(local-ntp|most-visited)\/|chrome-untrusted:\/\/new-tab-page)/i;
 const NT_FRESH_MS = 4000; // a tab that was created this moment may still be empty and become the new-tab page a moment later
 const ntFresh = new Map(); // tabId -> when it was created
@@ -82,11 +83,11 @@ function ntKind(t) {
     return "a page with an address";
   }
 }
-// a note about a page that was left alone: not when the dashboard was opened in the last minute (that note is the important one)
+// a note about a page that was left alone: not when the start page was opened in the last minute (that note is the important one)
 async function ntNoteSoft(what, result) {
   try {
     const s = await chrome.storage.local.get(["ntLast"]);
-    if (s.ntLast && Date.now() - s.ntLast.at < 60000 && /dashboard/.test(String(s.ntLast.result))) return;
+    if (s.ntLast && Date.now() - s.ntLast.at < 60000 && /start page/.test(String(s.ntLast.result))) return;
   } catch (e) {
     /* go on */
   }
@@ -102,7 +103,7 @@ function ntEmpty(t, sole) {
 }
 
 // tab: what Chrome told us about the tab. opts.sole: it is the only tab of its window.
-// Sends it to the dashboard when it really is an empty page.
+// Sends it to the start page when it really is an empty page.
 async function ntHandle(tab, opts) {
   if (!tab || tab.id === undefined || ntBusy.has(tab.id)) return false;
   ntBusy.add(tab.id);
@@ -135,7 +136,7 @@ async function ntHandleOne(tab, opts) {
     await chrome.tabs.update(tab.id, { url: ntAddress(s.ntUrl) });
     ntFresh.delete(tab.id);
     await ntCount();
-    await ntNote(ntKind(tab), "sent to the dashboard");
+    await ntNote(ntKind(tab), "sent to the start page");
     return true;
   } catch (e) {
     await ntNote(ntKind(tab), "not done: " + String((e && e.message) || e).slice(0, 40));
@@ -197,7 +198,7 @@ async function ntEnsure(targetId, allowCreate, noWeb) {
       if (targetId !== null && targetId !== undefined && w.id !== targetId) continue;
       if (await ntLook(w, true)) sent = true;
     }
-    if (sent) return true; // an empty page went to the dashboard
+    if (sent) return true; // an empty page went to the start page
     const s = await chrome.storage.local.get(["newTabDash", "ntUrl"]);
     if (s.newTabDash === false) return false;
     if (cur.tabs.some(ntIsFbTab)) {
@@ -226,7 +227,7 @@ async function ntEnsure(targetId, allowCreate, noWeb) {
     }
     await chrome.tabs.create({ url: ntAddress(s.ntUrl), active: kind !== "web", windowId: w.id });
     await ntCount();
-    await ntNote("start: " + ntKind(front), "no Facebook tab: dashboard opened" + (kind === "web" ? " behind it" : ""));
+    await ntNote("start: " + ntKind(front), "no Facebook tab: start page opened" + (kind === "web" ? " behind it" : ""));
     return true;
   } catch (e) {
     await ntNote("start", "not done: " + String((e && e.message) || e).slice(0, 40));

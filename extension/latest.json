@@ -1,8 +1,8 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.12",
-  "built": "2026-12-22T21:17:56Z",
+  "version": "6.6.13",
+  "built": "2026-12-22T21:38:56Z",
   "files": [
     {
       "path": "background.js",
@@ -81,23 +81,23 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "1649a822113befa1d382fd78cfc369eeca1a255ede8fe9535283c95b52036296",
+      "sha256": "3d58e5d39eccc69429cec330a32f1e9a3635ea9002af8b439c0418de0bc1c10e",
       "size": 1469
     },
     {
       "path": "newtab.js",
-      "sha256": "665042854e67e53e3ad9d4f4fe0410b36c5b133ee0848304d429d3c25244855b",
-      "size": 13798
+      "sha256": "9f0c25a4f25fe0237fede061fc5a25293e7fd2f92c4bcdf83fc5451841f99211",
+      "size": 13962
     },
     {
       "path": "options.html",
-      "sha256": "12753299919a717ec450161bde51bb300e8b6761ba74df1e60f5d2197f47e3f8",
-      "size": 10329
+      "sha256": "23168c127812b6ca1fae3b557cb9ac1df138cfd8dbbaf2106e54931d833134c7",
+      "size": 10314
     },
     {
       "path": "options.js",
-      "sha256": "8ef5650ba8c30af9d45cdc4651ed50b99d6a7f6460a23e6cdf54bfad19adc606",
-      "size": 13234
+      "sha256": "31bec2654dbecd1364bb2ac1b1e91fd53a1bc2a738ec387b38c3f87cdb58d58c",
+      "size": 13225
     },
     {
       "path": "popup.css",
@@ -159,5 +159,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.12: when a Chrome profile starts and has no Facebook tab, the Marketplace dashboard is opened whatever the first page is; the status page lists the last looks"
+  "note": "6.6.13: a new tab (and a Chrome profile without a Facebook tab) opens the Marketplace Inbox instead of the Selling dashboard"
 }

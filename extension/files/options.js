@@ -227,7 +227,7 @@ async function loadSmart() {
   const ns = s.ntStats && s.ntStats.d === new Date().toISOString().slice(0, 10) ? s.ntStats : {};
   const lg = Array.isArray(s.ntLog) ? s.ntLog.slice(-4).reverse() : [];
   const nl = lg.length ? " Last looks: " + lg.map((x) => ago(x.at) + " - " + x.what + ": " + x.result).join(" | ") : "";
-  $("newtabstats").textContent = (ns.n ? "Today: " + ns.n + " new tab" + (ns.n === 1 ? "" : "s") + " sent to the dashboard" : "No new tab sent to the dashboard yet today") + (nl ? "." + nl : "");
+  $("newtabstats").textContent = (ns.n ? "Today: " + ns.n + " new tab" + (ns.n === 1 ? "" : "s") + " sent to the start page" : "No new tab sent to the start page yet today") + (nl ? "." + nl : "");
   $("smart").disabled = cs;
   $("safetyMin").disabled = cm || !$("smart").checked;
   $("smartnote").textContent = cs || cm ? "Set by the Laptop Assistant for this laptop." : $("smart").checked ? "One quiet refresh per tab in this time, spread over the whole period." : "Smart refresh is off: every tab is refreshed every 5 minutes.";
@@ -254,7 +254,7 @@ $("newtab").addEventListener("change", async () => {
   await chrome.storage.local.set({ newTabDash: $("newtab").checked });
   loadSmart();
 });
-// another Facebook address instead of the Selling page (empty = the Marketplace dashboard); anything that is not a Facebook address is ignored
+// another Facebook address instead of the Inbox (empty = the Marketplace Inbox); anything that is not a Facebook address is ignored
 $("ntUrl").addEventListener("change", async () => {
   const v = $("ntUrl").value.trim();
   let ok = false;
