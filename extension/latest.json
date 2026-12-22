@@ -1,8 +1,8 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.9",
-  "built": "2026-12-22T20:31:42Z",
+  "version": "6.6.10",
+  "built": "2026-12-22T20:48:53Z",
   "files": [
     {
       "path": "background.js",
@@ -81,13 +81,13 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "f01b08684530405120594867c0272a8e49c035b1cb02474168d6df679c21c2ad",
-      "size": 1468
+      "sha256": "e12596a177c2f4ad091da76361d2f28eb46d8884d37697f72e9924c1bb55b2e5",
+      "size": 1469
     },
     {
       "path": "newtab.js",
-      "sha256": "0e7acef239c0053b675f0e499c1151ab491520e01406ffe9e41eed57f41a8791",
-      "size": 5387
+      "sha256": "781e3a60b635fad9fcceba831c69a8703bf15116b9cf80ac6f3e0ec69fb5ba09",
+      "size": 7536
     },
     {
       "path": "options.html",
@@ -96,8 +96,8 @@
     },
     {
       "path": "options.js",
-      "sha256": "58ead791da4834175d4f9f5dce2d7b0734367acf4c80ed1544b4270199fea86a",
-      "size": 12988
+      "sha256": "5ac46e32371f64d3cd05d833ddbe7486dfdce466ac0be3e089861fc1e8623614",
+      "size": 13144
     },
     {
       "path": "popup.css",
@@ -159,5 +159,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.9: an empty first tab at the start of Chrome also goes to the Marketplace Selling page"
+  "note": "6.6.10: an empty about:blank page alone in a window, and a new window, also go to the Marketplace Selling page; the status page shows what the last empty page was"
 }
