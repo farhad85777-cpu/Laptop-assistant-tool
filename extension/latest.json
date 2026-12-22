@@ -1,13 +1,13 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.1",
-  "built": "2026-12-22T18:41:28Z",
+  "version": "6.6.8",
+  "built": "2026-12-22T20:17:01Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "852ad59ca0fe158e75fb1e44dc12c0a4b86ca68b9b287241d858bf07b9222ec5",
-      "size": 42289
+      "sha256": "91917b258594bb4ab4827de1d958738424def4ebcb24f5e2fafb381826442057",
+      "size": 43408
     },
     {
       "path": "content.js",
@@ -81,18 +81,23 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "98fa4786b3739eaffa8f68783988b1dd5c3f4422ce2843e46831be9013290744",
-      "size": 1431
+      "sha256": "eb03f2928c1cb85669215bbff88fc5b925602b207fb1afb77565ed2bccef5874",
+      "size": 1468
+    },
+    {
+      "path": "newtab.js",
+      "sha256": "4905d0238eb60b951f65fbc611d0e1ef2024158660492d5c22696fc8f410bc8e",
+      "size": 4479
     },
     {
       "path": "options.html",
-      "sha256": "16042bfecc42cc7cbc2122dc3781ee8c51fbca21ca3d846d076822f7d1dff6f4",
-      "size": 8343
+      "sha256": "541fdc7e4dbb0a8d4e9402274dc8f5749933991a6d2332d02597c76069555149",
+      "size": 10295
     },
     {
       "path": "options.js",
-      "sha256": "ec977bf6c868939f4c9256a5db756b9a44016a357c2e4a2c2cab97685154edae",
-      "size": 9853
+      "sha256": "58ead791da4834175d4f9f5dce2d7b0734367acf4c80ed1544b4270199fea86a",
+      "size": 12988
     },
     {
       "path": "popup.css",
@@ -110,14 +115,19 @@
       "size": 15594
     },
     {
+      "path": "quietvideo.js",
+      "sha256": "34a34717bc3fb036254ebd47d7973317561395d1f08bcf244e439a2e48d556a7",
+      "size": 4280
+    },
+    {
       "path": "reply.js",
       "sha256": "6c561fce02d06540eb32bcb077c2e1674eb9519622bb13f6562a13e37364b069",
       "size": 41999
     },
     {
       "path": "rq.js",
-      "sha256": "5a0a8a4e367f65c536a551b96537a956aaff72de85190501bd7a5c2f9b28ed26",
-      "size": 16677
+      "sha256": "64aef7e3ae9496f3acf86dad2eb53f40446c75ef5c81a7ab3ba82f6a63797d70",
+      "size": 19950
     },
     {
       "path": "theme.css",
@@ -131,13 +141,13 @@
     },
     {
       "path": "update.js",
-      "sha256": "1b5a164f552bcfff06bd239af20758b6fd8fcbc676331d7f79881d314ac5268f",
-      "size": 7990
+      "sha256": "2e12465a2a363082f1f2e5ab16f5f6d23f38fd9305e00a3a934b176eb677c28c",
+      "size": 8739
     },
     {
       "path": "wa.js",
-      "sha256": "560a6134981cf726ce540ba961642a1e98bc7f94ca7e03db676d579ba14bb76d",
-      "size": 27122
+      "sha256": "17b5e1db8df7fe4f3ef839d5fcc533a5850087236f2072a2f2e85647b496d147",
+      "size": 33978
     },
     {
       "path": "wasend.js",
@@ -149,5 +159,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "Short waits: every Chrome profile updates within about 20 minutes (ad work and replies no longer hold an update for hours); the hello tells the Assistant who waits and why. Smart refresh of 6.6.0 unchanged"
+  "note": "6.6.8: a new tab opens the Marketplace Selling page (switch on the status page)"
 }

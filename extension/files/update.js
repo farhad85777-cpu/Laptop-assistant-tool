@@ -63,6 +63,26 @@ async function updIdle() {
   return why;
 }
 
+// 6.6.6: three numbers for the Settings line of the Assistant: Facebook tabs that are not ad pages, refreshes today, how many of them caught a missed message.
+async function updCounters() {
+  const o = {};
+  try {
+    const tabs = await chrome.tabs.query({ url: FB_URLS });
+    o.fbTabs = tabs.filter((t) => !mmIsAdUrl(t.url, true)).length;
+  } catch (e) {
+    /* not reported */
+  }
+  try {
+    const s = await chrome.storage.local.get(["mmRefStats"]);
+    const st = s.mmRefStats && s.mmRefStats.d === new Date().toISOString().slice(0, 10) ? s.mmRefStats : {};
+    o.rfToday = (st.sleep || 0) + (st.asleep || 0);
+    o.caught = st.caught || 0;
+  } catch (e) {
+    /* not reported */
+  }
+  return o;
+}
+
 async function updHello(kind, extra) {
   const id = await identity();
   const st = await libLoad();
@@ -72,6 +92,7 @@ async function updHello(kind, extra) {
     { kind: kind, v: VERSION, installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: st.settings.idNo || 0, pending: pend ? s.mmUpdSeen.v : "", wait: pend ? s.mmUpdWait || "" : "", at: Date.now() },
     extra || {}
   );
+  Object.assign(body, await updCounters());
   await chrome.storage.local.set({ mmHelloAt: Date.now() });
   return updHelper("POST", "/ext/hello", body);
 }

@@ -1,4 +1,4 @@
-importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js");
+importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js");
 
 const VERSION = chrome.runtime.getManifest().version;
 const FB_URLS = ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://m.facebook.com/*", "https://www.messenger.com/*"];
@@ -299,7 +299,7 @@ async function adPosted(msg) {
 
 async function handleCount(msg) {
   // a new unread message from a customer we were waiting for: no follow-up reminder for him
-  if (Number(msg.count) > 0) (msg.chats || []).forEach((c) => c && !c.you && !c.grp && c.name && serial(() => fuCustomerSpoke(c.name)).catch(() => {}));
+  if (Number(msg.count) > 0) (msg.chats || []).forEach((c) => c && !c.you && !c.grp && c.name && !waIsIgnored(c.name) && serial(() => fuCustomerSpoke(c.name)).catch(() => {}));
   if (msg.accountName) {
     const s = await chrome.storage.local.get(["detectedName", "detectedId"]);
     const id = msg.accountId || "";
@@ -641,6 +641,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   } else if (msg.type === "info") {
     info().then(sendResponse);
     return true;
+  } else if (msg.type === "mmQuietVideo") {
+    // 6.6.6: a page paused videos in a hidden tab: only counted (for the status page)
+    quietCount(Number(msg.n) || 0).catch(() => {});
   } else if (msg.type === "mmAlive") {
     ensureAlarm(); // a page says hello: the minute timer is put back if it was lost
     sendResponse({ ok: true, v: VERSION });
@@ -751,6 +754,17 @@ async function updateTab(tabId, raw, loading) {
   const st = await tabState();
   const old = st[tabId];
   const rec = stableCount(old, raw, loading, Date.now());
+  if (rec.catchUntil) {
+    // 6.6.6: this tab was just refreshed by the safety refresh: more unread than before = the reload found something the live page had missed
+    if (Date.now() > rec.catchUntil) {
+      delete rec.catchUntil;
+      delete rec.catchPre;
+    } else if (rec.count > (rec.catchPre || 0)) {
+      delete rec.catchUntil;
+      delete rec.catchPre;
+      rqCaught().catch(() => {});
+    }
+  }
   st[tabId] = rec;
   await saveTabState(st);
   if (rec.count > 0 && raw === 0 && !loading) scheduleRecheck(tabId);
@@ -844,7 +858,7 @@ async function refreshSleeping(tabs) {
       // nothing refreshes together. No early refresh after 90 seconds or 5 minutes any more.
       if (!rec) rec = st[t.id] = { count: titleCount(t.title), at: now };
       if (!rec.sAt) {
-        if (first === null) first = RQ_SMART_FIRST_MS + (await rqPhase()) * Math.max(0, cycle - RQ_SMART_FIRST_MS);
+        if (first === null) first = await rqSmartFirstMs(cycle, now);
         const virt = now - cycle + first;
         rec.sAt = now;
         rec.reloadAt = virt;
@@ -928,6 +942,18 @@ async function smartWake(t, rec, now) {
   rec.deadSince = 0;
   await rqEnqueue(t.id, "asleep", { dead: true });
   return true;
+}
+
+// 6.6.6: how many videos were paused in hidden tabs today (the page script sends it at most every 30 seconds)
+async function quietCount(n) {
+  if (!(n > 0)) return;
+  await serial(async () => {
+    const d = new Date().toISOString().slice(0, 10);
+    const s = await chrome.storage.local.get(["mmQuietStats"]);
+    const st = s.mmQuietStats && s.mmQuietStats.d === d ? s.mmQuietStats : { d: d, n: 0 };
+    st.n = Math.min(1000000, (st.n || 0) + Math.min(n, 1000));
+    await chrome.storage.local.set({ mmQuietStats: st });
+  });
 }
 
 // ---------- heartbeat alarm ----------

@@ -91,7 +91,29 @@
           <small id="smartnote">One quiet refresh per tab in this time, spread over the whole period.</small>
         </div>
       </div>
+      <div class="row">
+        <div class="k">Videos</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="quiet" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Pause videos in hidden tabs <small id="quietnote">Facebook plays videos by itself in tabs nobody is looking at. Videos without sound are paused while their tab is hidden and continue when it comes to the front.</small></span>
+          </label>
+          <small id="quietstats"></small>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">New tab</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="newtab" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Open the Marketplace dashboard in every new tab <small id="newtabnote">When you open a new tab, the Selling page of Facebook Marketplace opens by itself. Tabs that already have an address, restored tabs and pop-ups are left alone.</small></span>
+          </label>
+          <input id="ntUrl" type="text" placeholder="https://www.facebook.com/marketplace/you/selling" spellcheck="false" style="margin-top:8px">
+          <small id="newtabstats"></small>
+        </div>
+      </div>
       <div class="row"><div class="k">Today</div><div class="v" id="refstats">...</div></div>
+      <div class="row"><div class="k">Prices</div><div class="v" id="waprices">...</div></div>
     </div>
 
     <div class="note info" id="hint" hidden><b>Open Facebook</b>Open facebook.com in this Chrome profile. The account name is picked up automatically.</div>
@@ -121,6 +143,8 @@
         <input id="skipGroups" type="checkbox" checked style="width:auto;margin-top:4px">
         <span>Do not send Messenger group chats to WhatsApp <small>Marketplace chats and one-to-one chats are always sent. Applies at once.</small></span>
       </label>
+      <label for="ignoreChats">Chats never sent to WhatsApp <small>One chat name per line, for example a group chat with a name of its own. A chat is skipped when its name holds the listed name as whole words (capitals and signs do not matter, at least 4 letters). Marketplace chats ("Customer &middot; Item") are never skipped. Applies within 30 seconds.</small></label>
+      <textarea id="ignoreChats" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box"></textarea>
       <div class="actions">
         <button id="save">Save</button>
         <button id="test">Save and test</button>

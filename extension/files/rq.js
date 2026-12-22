@@ -173,6 +173,7 @@ async function rqCentralPoll(force) {
     if (!j || j.ok !== true) return;
     const c = {};
     if (typeof j.smartRefresh === "boolean") c.smartRefresh = j.smartRefresh;
+    if (typeof j.quietVideo === "boolean") c.quietVideo = j.quietVideo; // 6.6.6: videos in hidden tabs are paused (the page script reads it from here)
     const m = Number(j.safetyRefreshMin);
     if (m > 0) c.safetyMin = Math.max(RQ_SAFETY_LOW_MIN, Math.min(RQ_SAFETY_HIGH_MIN, Math.round(m)));
     if (Object.keys(c).length) await chrome.storage.local.set({ mmCentral: Object.assign(c, { at: now }) });
@@ -193,21 +194,49 @@ async function rqCycleMs(sm) {
   return RQ_CYCLE_MS * p.mult;
 }
 
-// Where this profile sits inside the cycle, 0 (start) to 1: from the laptop's name and this profile's own number (a fixed "random" place),
-// so 25 laptops x 25 profiles are spread evenly over the whole safety period instead of refreshing together.
+// Where this profile sits inside the cycle, 0 (start) to 1 (6.6.2: by the laptop's number and the profile's ID number, not by chance).
+// The office has 25 laptops with up to 25 profiles each. The cycle is cut into 25 places by the profile (its ID number, or - while none is set -
+// a fixed place from its install id), and inside each place every laptop has its own moment, laptop 01 first ... laptop 25 last:
+//   phase = (profile place + (laptop number - 1) / 25) / 25
+// So two laptops are never refreshing at the same moment (about 2 seconds apart in a 20 minute cycle), and the profiles of one laptop are
+// a 25th of the cycle apart (48 seconds in 20 minutes) - nothing lands together, and the Assistant's turns keep one laptop to one tab at a time.
+// A name without a number (a laptop that is not "Laptop NN") is spread by a hash of its name, as in 6.6.0.
+const RQ_OFFICE_LAPTOPS = 25;
+function rqHash01(s) {
+  let h = 2166136261; // FNV-1a
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0) / 4294967296;
+}
 async function rqPhase() {
   try {
     const c = await getConfig();
-    let h = 2166136261; // FNV-1a
-    const key = String(c.laptopName || "") + "|" + String(c.installId || "");
-    for (let i = 0; i < key.length; i++) {
-      h ^= key.charCodeAt(i);
-      h = Math.imul(h, 16777619) >>> 0;
+    const n = Number((/\d+/.exec(c.laptopName || "") || [])[0]) || 0;
+    if (n < 1) return rqHash01(String(c.laptopName || "") + "|" + String(c.installId || ""));
+    let id = 0;
+    try {
+      const s = await chrome.storage.local.get("mmLib");
+      id = Number(s.mmLib && s.mmLib.settings && s.mmLib.settings.idNo) || 0; // this profile's ID number (1..25), set in the Listing Helper
+    } catch (e) {
+      id = 0;
     }
-    return (h >>> 0) / 4294967296;
+    const K = RQ_OFFICE_LAPTOPS;
+    const place = id >= 1 ? (Math.floor(id) - 1) % K : Math.min(K - 1, Math.floor(rqHash01(String(c.installId || "")) * K));
+    return (place + ((n - 1) % K) / K) / K;
   } catch (e) {
     return 0;
   }
+}
+
+// When the first safety refresh of a tab that has just been seen is due, in ms from now: the next time this profile's own place comes round on the
+// clock (the same moment in every cycle, whenever Chrome was started), but not sooner than RQ_SMART_FIRST_MS.
+async function rqSmartFirstMs(cycle, now) {
+  const slotAt = (await rqPhase()) * cycle;
+  let d = (((slotAt - (now % cycle)) % cycle) + cycle) % cycle;
+  if (d < RQ_SMART_FIRST_MS) d += cycle;
+  return d;
 }
 
 // Counts the refreshes of today by kind (shown on the status page, so the owner can see how few there are).
@@ -219,6 +248,39 @@ async function rqCount(src) {
     st[src] = (st[src] || 0) + 1;
     st.last = Date.now();
     st.lastSrc = src;
+    await chrome.storage.local.set({ mmRefStats: st });
+  } catch (e) {
+    /* optional */
+  }
+}
+
+// 6.6.6: "did the safety refresh catch something?" Before a safety refresh (or a wake-up) of a tab the unread number of the tab is written down.
+// If within the next 100 seconds the tab shows MORE unread than that, the reload found messages that the live page had not shown: counted once
+// (mmRefStats.caught, shown on the status page and reported to the Assistant). A count by the tab title, so a message that simply arrived in
+// those seconds is counted too: it is a guide, not an exact number.
+const RQ_CATCH_MS = 100 * 1000;
+async function rqCatchArm(tabId, src) {
+  if (src !== "sleep" && src !== "asleep") return;
+  try {
+    await serial(async () => {
+      const st = await tabState();
+      const rec = st[tabId];
+      if (!rec) return;
+      rec.catchPre = rec.count || 0;
+      rec.catchUntil = Date.now() + RQ_CATCH_MS;
+      st[tabId] = rec;
+      await saveTabState(st);
+    });
+  } catch (e) {
+    /* optional */
+  }
+}
+async function rqCaught() {
+  try {
+    const d = new Date().toISOString().slice(0, 10);
+    const s = await chrome.storage.local.get(["mmRefStats"]);
+    let st = s.mmRefStats && s.mmRefStats.d === d ? s.mmRefStats : { d: d };
+    st.caught = (st.caught || 0) + 1;
     await chrome.storage.local.set({ mmRefStats: st });
   } catch (e) {
     /* optional */
@@ -350,6 +412,7 @@ async function rqRun() {
           // a tab that Chrome has unloaded is woken up only by smart refresh ("asleep"); every other job leaves it alone (it loads fresh when opened)
           if (t && (!t.discarded || job.src === "asleep") && !(typeof waBusy !== "undefined" && waBusy.size) && (await mmTabSafeToReload(job.id, job.selling, job.dead))) {
             rqCurrent = job.id;
+            await rqCatchArm(job.id, job.src); // 6.6.6: remembers the unread number, to see afterwards whether the reload found a missed message
             await chrome.tabs.reload(job.id);
             did = true;
             rqCount(job.src);

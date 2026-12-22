@@ -70,21 +70,78 @@ async function waSkipGroups() {
     return true;
   }
 }
-// takes the group chats out of a list; returns the customers only
+// 6.6.7: chats whose NAME is on the owner's list are never sent to WhatsApp (a group chat with a name of its own, like "Future in Ladies").
+// The list is on the status page of the extension (one name per line). Until it was ever saved there the list is just the built-in one below, so every laptop has it
+// after the update. A chat is on the list when its name holds the listed name as whole words ("Future in Ladies", "Future in Ladies Team"), or - when Facebook cut
+// the name short with "..." - when the cut name is the beginning of a listed one. A Marketplace chat ("Customer \u00b7 Item") is NEVER on it: those always go.
+const WA_IGNORE_DEFAULT = ["future in ladies"];
+let waIgnoreList = WA_IGNORE_DEFAULT.slice(); // normalised; read again from the storage every 30 seconds
+let waIgnoreAt = 0;
+const waIgnoreSeen = new Map();
+function waNorm(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+function waNormList(a) {
+  const out = [];
+  (Array.isArray(a) ? a : String(a || "").split(/[\r\n;]+/)).forEach((x) => {
+    const n = waNorm(x);
+    if (n.length >= 4 && out.indexOf(n) === -1) out.push(n); // a very short name would catch too much
+  });
+  return out.slice(0, 50);
+}
+async function waIgnoreLoad(force) {
+  if (!force && Date.now() - waIgnoreAt < 30000) return waIgnoreList;
+  waIgnoreAt = Date.now();
+  try {
+    const s = await chrome.storage.local.get("ignoreChats");
+    waIgnoreList = Array.isArray(s.ignoreChats) ? waNormList(s.ignoreChats) : waNormList(WA_IGNORE_DEFAULT);
+  } catch (e) {
+    /* the last list stays */
+  }
+  return waIgnoreList;
+}
+function waIsIgnored(name) {
+  try {
+    const raw = String(name || "").trim();
+    if (!raw || /\s[\u00b7\u2022]\s/.test(raw)) return false; // a Marketplace chat is never ignored
+    const n = waNorm(raw);
+    if (!n) return false;
+    const cut = /(\u2026|\.\.\.)$/.test(raw);
+    const padded = " " + n + " ";
+    return waIgnoreList.some((b) => padded.indexOf(" " + b + " ") >= 0 || (cut && n.length >= 6 && b.indexOf(n) === 0));
+  } catch (e) {
+    return false;
+  }
+}
+// takes the group chats (and the chats on the owner's list) out of a list; returns the customers only
 async function waNoGroups(chats) {
   const list = chats || [];
-  if (!list.some((c) => c && c.grp)) return list;
-  if (!(await waSkipGroups())) return list;
+  await waIgnoreLoad();
+  const skip = list.some((c) => c && c.grp) ? await waSkipGroups() : false;
   const now = Date.now();
-  list.forEach((c) => {
-    if (!c || !c.grp || c.you) return;
-    const k = String(c.name || "").toLowerCase();
+  const note = (c, text) => {
+    if (!c || c.you) return;
+    const k = text + String(c.name || "").toLowerCase();
     if (now - (waGroupSeen.get(k) || 0) < 30 * 60000) return;
     waGroupSeen.set(k, now);
     if (waGroupSeen.size > 100) waGroupSeen.clear();
-    waDbg({}, "Group chat not sent to WhatsApp: " + String(c.name || "").slice(0, 40));
+    waDbg({}, text + String(c.name || "").slice(0, 40));
+  };
+  return list.filter((c) => {
+    if (!c) return false;
+    if (waIsIgnored(c.name)) {
+      note(c, "Chat on the ignore list not sent to WhatsApp: ");
+      return false;
+    }
+    if (skip && c.grp) {
+      note(c, "Group chat not sent to WhatsApp: ");
+      return false;
+    }
+    return true;
   });
-  return list.filter((c) => c && !c.grp);
 }
 
 // ---------- finding the laptop that is in charge ----------
@@ -220,14 +277,79 @@ const waKva = (t) => {
   const m = /(\d{1,2}(?:\.\d)?)\s*-?\s*k\s*v\s*a/i.exec(String(t || ""));
   return m ? m[1] + "kVA" : "";
 };
+// ---------- 6.6.3: nothing is put in front of somebody who is working ----------
+// Somebody is using this Chrome profile right now when one of its windows has the focus and the page in front of them was touched in the last
+// minute or holds typed text (or is a page that cannot tell: then the focus alone counts). In that case no temporary Messenger tab is put in front,
+// and our own tab never pulls them back to a tab they have already left.
+const WA_HERE_IDLE_MS = 60 * 1000; // reading and looking around: somebody who touched the page in the last minute is working
+const WA_PAUSE_MS = 15 * 1000; // a reply to send waits only for a pause of this length (and for no typed text)
+const WA_SEND_WAIT_MS = 2 * 60 * 1000; // ... and for at most this long
+async function waUserHere(idleLimit) {
+  try {
+    const wins = await chrome.windows.getAll({ windowTypes: ["normal"] });
+    const w = wins.find((x) => x.focused && x.state !== "minimized");
+    if (!w) return false; // no window of this profile has the focus: they are in another program or another Chrome profile
+    const front = (await chrome.tabs.query({ active: true, windowId: w.id }))[0];
+    if (!front) return true;
+    if (isFbUrl(front.url)) {
+      const u = await mmTabUse(front.id);
+      if (u.known) return !!u.draft || u.idleMs === null || u.idleMs < (idleLimit || WA_HERE_IDLE_MS);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// waits (at most maxMs) until nobody is working in this profile; true = it is quiet now, false = somebody is still there
+async function waQuietWait(maxMs) {
+  const end = Date.now() + maxMs;
+  for (;;) {
+    if (!(await waUserHere(WA_PAUSE_MS))) return true;
+    if (Date.now() >= end) return false;
+    await waWait(4000);
+  }
+}
+// closes our temporary tab. The tab that was in front before is put back only when OUR tab was still in front when it went:
+// somebody who has moved on to another tab in the meantime stays where they are.
+async function waCloseTab(tab, before) {
+  let front = false;
+  try {
+    const c = await chrome.tabs.get(tab.id);
+    front = !!(c && c.active);
+  } catch (e) {
+    front = false;
+  }
+  await chrome.tabs.remove(tab.id).catch(() => {});
+  waBusy.delete(tab.id);
+  if (front && before) await chrome.tabs.update(before.id, { active: true }).catch(() => {});
+}
+// how the price lookups went today, for the status page: bg = found quietly in the background, front = needed the front pass,
+// none = not found, skip = the front pass was not made because somebody was working in this profile
+async function waPriceStat(kind) {
+  try {
+    const d = new Date().toISOString().slice(0, 10);
+    const s = await chrome.storage.local.get(["waPriceStats"]);
+    const st = s.waPriceStats && s.waPriceStats.d === d ? s.waPriceStats : { d: d };
+    st[kind] = (st[kind] || 0) + 1;
+    await chrome.storage.local.set({ waPriceStats: st });
+  } catch (e) {
+    /* optional */
+  }
+}
 // open the customer's chat and read the listing on top of it
 async function waReadChat(x) {
   const fbTabs = await chrome.tabs.query({ url: FB_URLS });
   if (!fbTabs.length) return null;
   const windowId = fbTabs[0].windowId;
   let out = null;
+  let skipped = false;
+  let foundAt = "";
   // quietly in the background first; in front only if that showed no price
   for (const active of [false, true]) {
+    if (active && (await waUserHere())) {
+      skipped = true; // somebody is working in this profile: nothing is put in front of them (the price stays unknown)
+      break;
+    }
     const before = (await chrome.tabs.query({ active: true, windowId: windowId }))[0];
     let tab = null;
     try {
@@ -238,14 +360,12 @@ async function waReadChat(x) {
     } catch (e) {
       out = null;
     } finally {
-      if (tab) {
-        await chrome.tabs.remove(tab.id).catch(() => {});
-        waBusy.delete(tab.id);
-        if (active && before) await chrome.tabs.update(before.id, { active: true }).catch(() => {});
-      }
+      if (tab) await waCloseTab(tab, active ? before : null);
     }
+    if (out && out.price) foundAt = active ? "front" : "bg";
     if (out && (out.price || out.reason === "samename" || out.reason === "login" || out.reason === "yield")) break;
   }
+  if (!(out && out.reason === "yield")) await waPriceStat(foundAt || (skipped ? "skip" : "none"));
   return out;
 }
 // is there a laptop that can put it on WhatsApp right now?
@@ -287,11 +407,25 @@ function waNote(msg) {
   if (msg.ownTab) msg = Object.assign({}, msg, { chats: (msg.chats || []).filter((c) => c && c.you), count: 0 });
   return waLocked(async () => {
     msg = Object.assign({}, msg, { chats: await waNoGroups(msg.chats) }); // 6.4.6: no group chats
+    msg.rows = (msg.rows || []).filter((r) => !(r && waIsIgnored(r.name))); // 6.6.7: nor chats on the owner's list (no reminders for them either)
     const known = await waGet("waKnown", {}); // customer -> { t: last text seen, at }
     const outbox = await waGet("waOutbox", []);
     const replied = new Set(await waGet("waReplied", []));
     const now = Date.now();
     let dirty = false;
+    // a name that was put on the list later: what was remembered or waiting for it is dropped
+    Object.keys(known).forEach((k) => {
+      const e = known[k];
+      if (waIsIgnored((e && e.nm) || k)) {
+        delete known[k];
+        dirty = true;
+      }
+    });
+    for (let i = outbox.length - 1; i >= 0; i--)
+      if (outbox[i] && waIsIgnored(outbox[i].name)) {
+        outbox.splice(i, 1);
+        dirty = true;
+      }
     const mine = (msg.rows || []).concat(msg.chats || []).filter((r) => r && r.you && r.name);
     mine.forEach((r) => {
       const k = String(r.name).toLowerCase();
@@ -373,7 +507,16 @@ async function waFlushResultsNow() {
 }
 async function waFlushNow() {
   await waFlushResults();
-  const items = await waGet("waOutbox", []);
+  await waIgnoreLoad();
+  let items = await waGet("waOutbox", []);
+  if (items.some((x) => x && waIsIgnored(x.name))) {
+    // 6.6.7: something for a chat that is on the owner's list is waiting (put on the list after it was noted): it is thrown away, not sent
+    await waLocked(async () => {
+      const now = await waGet("waOutbox", []);
+      await chrome.storage.local.set({ waOutbox: now.filter((x) => !(x && waIsIgnored(x.name))) });
+    });
+    items = items.filter((x) => !(x && waIsIgnored(x.name)));
+  }
   const replied = await waGet("waReplied", []);
   if (items.length || replied.length) {
     if (items.length) {
@@ -405,6 +548,7 @@ async function waSweepRead() {
   const since = Date.now();
   let out = null;
   for (const active of [false, true]) {
+    if (active && (await waUserHere())) break; // somebody is working in this profile: nothing is put in front of them (looked at again at the next sweep)
     const before = active ? (await chrome.tabs.query({ active: true, windowId: windowId }))[0] : null;
     let tab = null;
     try {
@@ -424,11 +568,7 @@ async function waSweepRead() {
     } catch (e) {
       out = null;
     } finally {
-      if (tab) {
-        await chrome.tabs.remove(tab.id).catch(() => {});
-        waBusy.delete(tab.id);
-        if (before) await chrome.tabs.update(before.id, { active: true }).catch(() => {});
-      }
+      if (tab) await waCloseTab(tab, before);
     }
     if (out) break;
   }
@@ -529,7 +669,7 @@ async function waJobs() {
 async function waRun(job) {
   let out;
   try {
-    out = await waTab(() => waSendOnFacebook(job), 240000);
+    out = await waTab(() => waSendOnFacebook(job), 240000 + WA_SEND_WAIT_MS); // the wait for a pause comes on top of the 4 minutes the sending itself had
   } catch (e) {
     out = { ok: false, reason: "tab", detail: String((e && e.message) || e) };
   }
@@ -573,6 +713,9 @@ async function waAsk(tabId, msg) {
   return { ok: false, reason: "tab" };
 }
 async function waSendOnFacebook(job) {
+  // somebody is working in this profile: the reply waits for a pause in their work (15 seconds without touching the page, no typed text) so that
+  // nothing is put in front of them in the middle of a sentence. At most 2 minutes: a reply of the owner is never held longer than that.
+  await waQuietWait(WA_SEND_WAIT_MS);
   const fbTabs = await chrome.tabs.query({ url: FB_URLS });
   const windowId = fbTabs.length ? fbTabs[0].windowId : undefined;
   const before = windowId ? (await chrome.tabs.query({ active: true, windowId: windowId }))[0] : null;
@@ -586,9 +729,7 @@ async function waSendOnFacebook(job) {
       out = await waAsk(tab.id, { type: "waSend", job: job, direct: url === job.url });
       if (out.ok) await waWait(3000); // let Facebook finish sending before the tab goes
     } finally {
-      waBusy.delete(tab.id);
-      await chrome.tabs.remove(tab.id).catch(() => {});
-      if (before) await chrome.tabs.update(before.id, { active: true }).catch(() => {});
+      await waCloseTab(tab, before);
     }
     // another address is tried only when nothing was typed
     if (out.reason !== "nochat" && out.reason !== "tab") break;
