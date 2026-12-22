@@ -1,4 +1,4 @@
-// Marketplace Monitor 6.6.14 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+// Marketplace Monitor 6.6.15 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
 importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js");
 
 const VERSION = chrome.runtime.getManifest().version;

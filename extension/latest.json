@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.14",
-  "built": "2026-12-22T21:53:32Z",
+  "version": "6.6.15",
+  "built": "2026-12-22T22:15:38Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "d9dfab138853833ee0f86c3ce5995ef54071799cc5c996b24aa0a58adbedb02c",
+      "sha256": "6d74d801d3a59abafb7702b701758b558e6a33065e2e7547631b22559dc088e5",
       "size": 43590
     },
     {
@@ -81,8 +81,8 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "36150a8bbacd17a795f94ecbb4a1cdedf63bcd9006013e51235e6c9c8558d5da",
-      "size": 1469
+      "sha256": "c1d9abfe5171564fdea30df5f4b256d28da4f61391a1498b633662bfa497b174",
+      "size": 1468
     },
     {
       "path": "newtab.js",
@@ -130,6 +130,11 @@
       "size": 19950
     },
     {
+      "path": "sw-6.6.15.js",
+      "sha256": "2f4ec313d2ff04e272586e27ac95080e7c98b9b23c8437d2faca84c10a174e0f",
+      "size": 263
+    },
+    {
       "path": "theme.css",
       "sha256": "f4fbd8954b5d6de1635bb0757e33894cecd5774bd3557b7f2e1e08e289dbd28f",
       "size": 3327
@@ -159,5 +164,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.14: background.js carries the version on its first line so Chrome reloads every script of the extension (6.6.13 could keep running the old new-tab file); no other change"
+  "note": "6.6.15: the service worker file gets a new name in every version (sw-6.6.15.js), because Chrome keeps the whole old worker, with the old new-tab file, while the name stays the same; no other change"
 }
