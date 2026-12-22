@@ -1,4 +1,4 @@
-// 6.6.8: a new tab opens the Marketplace dashboard (the Selling page) by itself.
+// 6.6.8 (start of Chrome: 6.6.9): a new tab opens the Marketplace dashboard (the Selling page) by itself.
 // The extension looks at a tab the moment YOU open it (Ctrl+T, the + button, a new window) and, if it is Chrome's empty
 // new-tab page, sends it to the dashboard. Nothing else is touched: not the tabs this extension opens itself (they have an
 // address from the start), not tabs that Chrome restores, not a tab where an address was already typed, not incognito,
@@ -72,6 +72,30 @@ async function ntHandleOne(tab) {
   } catch (e) {
     return false; // the tab was closed or Chrome said no: the normal new-tab page stays
   }
+}
+
+// Chrome has just started: its first tab is the empty new-tab page, made before this extension was running, so no event was
+// seen for it. Two short looks after the start (the second one for a window that opens a little late) send such a tab to the
+// dashboard. Only the tab in front, only normal windows, and ntHandle checks everything else again.
+async function ntSweep() {
+  try {
+    const wins = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
+    for (const w of wins || []) {
+      for (const t of w.tabs || []) {
+        if (t && t.active && (ntIsBlank(t.url) || ntIsBlank(t.pendingUrl))) await ntHandle(t);
+      }
+    }
+  } catch (e) {
+    /* the normal new-tab page stays */
+  }
+}
+try {
+  chrome.runtime.onStartup.addListener(() => {
+    setTimeout(ntSweep, 3000);
+    setTimeout(ntSweep, 15000);
+  });
+} catch (e) {
+  /* no start event */
 }
 
 try {
