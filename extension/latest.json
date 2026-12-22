@@ -1,18 +1,18 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.4.5",
-  "built": "2026-12-22T10:46:15Z",
+  "version": "6.5.0",
+  "built": "2026-12-22T12:48:28Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "7bdfc21f944870ca45ebb98793adcb35c8b62d8de8d9fa244811dfc7617daefc",
-      "size": 36782
+      "sha256": "dd8f306806051be837f904a017603708627a3d763a57308154537c8e59450758",
+      "size": 37419
     },
     {
       "path": "content.js",
-      "sha256": "f5ab1f557e6f4e66549b26a21d6bf12c04ab6efd0296f581c35a390b0a366667",
-      "size": 19233
+      "sha256": "67465e3a793004cee6886f3b34f79786c96714ef9e7e77896a9f465a67ad2e2f",
+      "size": 21149
     },
     {
       "path": "guard.js",
@@ -21,8 +21,8 @@
     },
     {
       "path": "heal.js",
-      "sha256": "0549cad680e8420624729615b761166b05c8d6fd75f57820507397a3ed262843",
-      "size": 3551
+      "sha256": "1d3f7f527b92460264d3e617b5429a9a57b9a087260ff3e80c424c5858553cbc",
+      "size": 3618
     },
     {
       "path": "healpage.js",
@@ -81,18 +81,18 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "3b2f00477779d1f20d65d01ac43e7d576e77f56ba0c69b0f314c644cba4094dc",
+      "sha256": "6772ec02416a40a6830febd673c0a51badef53d8b61deeaf0fc56bc7161c6ea8",
       "size": 1431
     },
     {
       "path": "options.html",
-      "sha256": "b4977b9abf3f0782f1e3abfc8c941460f64a72b1ed5bce9442ea8bb0d6062568",
-      "size": 6956
+      "sha256": "fa2d419aeb2292317a8095596f47709c7ebbffa134838122648eae99bc259245",
+      "size": 7298
     },
     {
       "path": "options.js",
-      "sha256": "991d719296a01e303bbfc8f8aa2b5e49b91a58f4825a0977bfb0d2d93389ded4",
-      "size": 7734
+      "sha256": "f9d8a2e1a474ba84c90f81798e9aff6131b6bf08bf22a1ce093ec38c0246c087",
+      "size": 8045
     },
     {
       "path": "popup.css",
@@ -115,6 +115,11 @@
       "size": 41999
     },
     {
+      "path": "rq.js",
+      "sha256": "8f9a3ed7f01aad9218b537dd91e805a8e5509536cfac2fad5c907171975c237e",
+      "size": 10842
+    },
+    {
       "path": "theme.css",
       "sha256": "f4fbd8954b5d6de1635bb0757e33894cecd5774bd3557b7f2e1e08e289dbd28f",
       "size": 3327
@@ -126,13 +131,13 @@
     },
     {
       "path": "update.js",
-      "sha256": "6222be03eb8a0b66e3c7a88e8e94dfce4862e79196cfc38b29b3452d2fa9058a",
-      "size": 7166
+      "sha256": "e2292ee7a9099c8bc686e8b89ef11ac4ae4efadb9b1b9d0767d215d1d9a37d91",
+      "size": 7421
     },
     {
       "path": "wa.js",
-      "sha256": "73bfae2d11960b0ffb246a009f0b75b525f1a85faf07f64d306034c5fb54ad13",
-      "size": 25971
+      "sha256": "560a6134981cf726ce540ba961642a1e98bc7f94ca7e03db676d579ba14bb76d",
+      "size": 27122
     },
     {
       "path": "wasend.js",
@@ -144,5 +149,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.4.5: no refresh on ad pages, tabs in use or typed text"
+  "note": "Refresh queue: one tab at a time, every 5 minutes, turns from the Assistant, slows down when pages are slow"
 }

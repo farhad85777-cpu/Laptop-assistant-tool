@@ -110,6 +110,14 @@ async function save() {
   if (Object.keys(toSet).length) await chrome.storage.local.set(toSet);
 }
 
+// 6.4.6: group chats are not sent to WhatsApp (on unless switched off here)
+chrome.storage.local.get("skipGroups").then((s) => {
+  $("skipGroups").checked = s.skipGroups !== false;
+});
+$("skipGroups").addEventListener("change", () => {
+  chrome.storage.local.set({ skipGroups: $("skipGroups").checked });
+});
+
 $("save").addEventListener("click", async () => {
   await save();
   setMsg("Saved.");

@@ -20,7 +20,7 @@ async function healTick() {
     if (typeof waBusy !== "undefined" && waBusy.size) return;
     const s = await chrome.storage.local.get(["waOutbox", "mmUpdQueue", "mmHeal"]);
     if ((s.waOutbox || []).length) return;
-    if ((s.mmUpdQueue || []).length) return; // an update refresh is going on already
+    if ((s.mmUpdQueue || []).length || (await rqEnsure()).some((j) => j.src === "update")) return; // an update refresh is going on already
     const rec = s.mmHeal || { tabs: {}, total: 0, last: 0 };
     const tabs = await chrome.tabs.query({ url: HEAL_URLS });
     const now = Date.now();
@@ -60,13 +60,9 @@ async function healTick() {
       rec.last = now;
     }
     await chrome.storage.local.set({ mmHeal: rec });
-    for (const id of todo) {
-      try {
-        // looked at again right now: an ad page or the page somebody is looking at is left alone
-        if (await mmTabSafeToReload(id, false, true)) await chrome.tabs.reload(id);
-      } catch (e) {}
-      await new Promise((r) => setTimeout(r, 5000));
-    }
+    // the refresh itself is done by the one refresh queue (rq.js): one page at a time, with the Assistant's turns, and the page is looked at
+    // again right before (an ad page, the page somebody is looking at and typed text are left alone)
+    for (const id of todo) await rqEnqueue(id, "heal", { dead: true });
   } finally {
     healBusy = false;
   }

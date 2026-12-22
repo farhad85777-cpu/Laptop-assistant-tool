@@ -2,7 +2,7 @@
 // The Laptop Assistant (a Windows program) downloads the signed files into this folder. This part only
 //  - notices that the version on the disk changed,
 //  - reloads the extension at a quiet moment (never while an ad is being made or a reply is going out),
-//  - refreshes the Facebook tabs afterwards (their old scripts stop working after a reload), but never an ad page,
+//  - refreshes the Facebook tabs afterwards (their old scripts stop working after a reload) through the one refresh queue (rq.js, 6.5.0), but never an ad page,
 //    never a tab that holds typed text or was used a moment ago. A tab that was open during the reload cannot be asked any more:
 //    it refreshes itself when it is quiet and holds no typed text (healpage.js), heal.js steps in after 10 minutes,
 //  - tells the Assistant on this laptop "I started fine" (127.0.0.1:3791), so it can roll back a broken update.
@@ -133,15 +133,12 @@ async function updRefreshStep() {
   const s = await chrome.storage.local.get(["mmUpdQueue"]);
   const q = s.mmUpdQueue || [];
   if (!q.length) return;
-  const now = q.splice(0, 3);
-  await chrome.storage.local.set({ mmUpdQueue: q });
-  for (const id of now) {
-    try {
-      // looked at again right now (the list may be minutes old): an ad page, typed text or a tab used a moment ago is left alone
-      if (await mmTabSafeToReload(id, false)) await chrome.tabs.reload(id);
-    } catch (e) {}
-    await new Promise((r) => setTimeout(r, 5000));
-  }
+  await chrome.storage.local.set({ mmUpdQueue: [] });
+  // The tabs go into the one refresh queue (rq.js): one tab at a time, the Assistant gives the turns between the Chrome profiles,
+  // and every tab is looked at again right before it is reloaded (an ad page, typed text or a tab used a moment ago is left alone).
+  // Each laptop starts after its own share (laptop 01 = at once, 02 = 4 s later ... 25 = 96 s later), as all laptops update in the same minutes.
+  const delay = ((await rqFirstOffsetMs()) / 11000) * 4000;
+  for (const id of q) await rqEnqueue(id, "update", { delayMs: Math.round(delay) });
 }
 
 // For the pop-up.

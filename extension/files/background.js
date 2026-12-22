@@ -1,4 +1,4 @@
-importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "update.js", "heal.js");
+importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js");
 
 const VERSION = chrome.runtime.getManifest().version;
 const FB_URLS = ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://m.facebook.com/*", "https://www.messenger.com/*"];
@@ -299,7 +299,7 @@ async function adPosted(msg) {
 
 async function handleCount(msg) {
   // a new unread message from a customer we were waiting for: no follow-up reminder for him
-  if (Number(msg.count) > 0) (msg.chats || []).forEach((c) => c && !c.you && c.name && serial(() => fuCustomerSpoke(c.name)).catch(() => {}));
+  if (Number(msg.count) > 0) (msg.chats || []).forEach((c) => c && !c.you && !c.grp && c.name && serial(() => fuCustomerSpoke(c.name)).catch(() => {}));
   if (msg.accountName) {
     const s = await chrome.storage.local.get(["detectedName", "detectedId"]);
     const id = msg.accountId || "";
@@ -325,6 +325,7 @@ async function beat() {
     discarded = tabs.filter((t) => t.discarded).length;
     for (const t of tabs) await onTabTitle(t);
     await serial(() => refreshSleeping(tabs)); // same queue as the title watcher (no lost updates)
+    rqKick(); // a job that was left waiting (no turn, a restart) is taken up again
     // a number stays on a tab and no tab shows a chat list: look into Messenger now and then (at most every 20 minutes)
     try {
       const sw = await tabState();
@@ -794,15 +795,17 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   }
 });
 
-// Facebook tabs that are hidden and quiet are reloaded every few minutes, so their unread number is fresh.
+// Facebook tabs that are hidden and quiet are refreshed every 5 minutes, so their unread number is fresh (rq.js does the refreshing:
+// one tab at a time, the pace slows down by itself when pages load slowly, the Assistant gives the turns between Chrome profiles).
+// Here only the tabs that are due are put into that queue.
 // Never the tab you are looking at, never while creating or editing a listing or on the Selling page, never a tab
-// that holds typed text or was used in the last 10 minutes (6.4.4).
+// that holds typed text or was used in the last 10 minutes (6.4.4) - rq.js looks at the tab again right before it is reloaded.
 async function refreshSleeping(tabs) {
-  const s = await chrome.storage.local.get(["refreshMin"]);
-  const mins = 3;
-  if (!mins) return;
+  const cycle = await rqCycleMs();
   const st = await tabState();
+  await rqEnsure();
   const now = Date.now();
+  let first = null;
   let changed = false;
   for (const t of tabs) {
     try {
@@ -819,24 +822,22 @@ async function refreshSleeping(tabs) {
       focused = false;
     }
     if ((focused && t.active) || waBusy.size) continue; // nothing is reloaded while a reply is going out
-    const rec = st[t.id] || { count: titleCount(t.title), at: now, seenAt: now };
+    let rec = st[t.id];
+    if (!rec) {
+      // a tab seen for the first time: its first refresh comes after 90 seconds plus this laptop's share (laptop 01 = 0 s ... laptop 25 = 264 s),
+      // so the laptops of the office do not all refresh in the same minute
+      if (first === null) first = RQ_FIRST_MS + (await rqFirstOffsetMs());
+      const virt = now - cycle + first;
+      rec = { count: titleCount(t.title), at: virt, seenAt: now, reloadAt: virt };
+      st[t.id] = rec;
+      changed = true;
+    }
+    if (rqHas(t.id)) continue; // already waiting for its turn
     const last = Math.max(rec.at || 0, rec.reloadAt || 0);
-    if (now - last >= mins * 60000) {
-      // looked at again right now: the tab may have become an ad page, may hold typed text or may just have been used
-      if (!(await mmTabSafeToReload(t.id, true))) {
-        if (!st[t.id]) {
-          st[t.id] = rec;
-          changed = true;
-        }
-        continue; // tried again at the next minute
-      }
-      rec.reloadAt = now;
-      st[t.id] = rec;
-      changed = true;
-      chrome.tabs.reload(t.id).catch(() => {});
-    } else if (!st[t.id]) {
-      st[t.id] = rec;
-      changed = true;
+    if (now - last >= cycle) {
+      // looked at again now: the tab may have become an ad page, may hold typed text or may just have been used (and once more right before the reload)
+      if (!(await mmTabSafeToReload(t.id, true))) continue; // tried again at the next minute
+      await rqEnqueue(t.id, "sleep", { selling: true });
     }
   }
   if (changed) await saveTabState(st);

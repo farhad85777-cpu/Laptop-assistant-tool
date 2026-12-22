@@ -1,0 +1,272 @@
+// One refresh queue (6.5.0).
+// Every refresh of a Facebook tab made by this extension goes through here: the refresh of hidden quiet tabs (background.js),
+// the repair of dead pages (heal.js) and the refresh after an extension update (update.js). Nothing else reloads a tab.
+//  - ONE tab at a time: the page is reloaded, this waits until it has finished loading, and only then the next tab is taken.
+//  - Every 5 minutes per tab (not every 3), and the first refresh of a tab is spread by laptop number, so 25 laptops do not
+//    refresh on the same minute.
+//  - Several Chrome profiles of one laptop do not refresh together either: before each tab the extension asks the Laptop Assistant
+//    for a turn (127.0.0.1:3791/ext/turn). Without the Assistant (or an older one) it keeps its own, longer pauses.
+//  - Slow pages slow it down: when a page needs more than 20 seconds to load, the cycle becomes 10, 15 or 20 minutes by itself
+//    and comes back when pages load quickly again. The Assistant can say "slow" for the whole laptop too.
+// Before every reload the tab is looked at again (mmTabSafeToReload in guard.js): never an ad page, never typed text,
+// never a tab somebody is looking at or used a moment ago.
+const RQ_HELPER = "http://127.0.0.1:3791";
+const RQ_CYCLE_MS = 5 * 60 * 1000; // one refresh of the same tab every 5 minutes
+const RQ_FIRST_MS = 90 * 1000; // a tab that has just been seen is refreshed for the first time after this (plus the laptop's own share)
+const RQ_OWN_GAP_MS = 15 * 1000; // pause between two refreshes when the Assistant cannot give turns
+const RQ_LOAD_MAX_MS = 45 * 1000; // a page that has not loaded after this counts as "very slow"
+const RQ_TURN_MAX_MS = 4 * 60 * 1000; // the longest one job waits for its turn (then it is tried again at the next minute)
+const RQ_SLOW_MS = 20 * 1000; // pages slower than this on average = slow
+const RQ_FORGET_MS = 30 * 60 * 1000; // the slow-down is forgotten when nothing was refreshed for this long
+const RQ_STALE_MS = 30 * 60 * 1000; // a job that waited this long is dropped (the next look puts it back if it is still due)
+
+let rqList = null; // [{ id, src, selling, dead, at, nb }] the jobs, in order
+let rqRunning = false;
+let rqTimer = 0;
+let rqLastAt = 0;
+let rqCurrent = -1; // the tab that is being refreshed right now
+
+function rqSleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function rqEnsure() {
+  if (rqList) return rqList;
+  let q = [];
+  try {
+    const s = await chrome.storage.local.get(["mmRq"]);
+    q = Array.isArray(s.mmRq) ? s.mmRq.filter((j) => j && typeof j.id === "number" && Date.now() - (j.at || 0) < RQ_STALE_MS) : [];
+  } catch (e) {
+    q = [];
+  }
+  const seen = new Set();
+  q = q.filter((j) => (seen.has(j.id) ? false : (seen.add(j.id), true))); // one job per tab
+  if (!rqList) rqList = q;
+  return rqList;
+}
+
+function rqSave() {
+  try {
+    chrome.storage.local.set({ mmRq: rqList || [] }).catch(() => {});
+  } catch (e) {
+    /* optional */
+  }
+}
+
+// Puts a tab into the queue (once: a tab that is already waiting is not added again).
+//  src "sleep" (hidden quiet tab, due), "heal" (page dead for 10 minutes), "update" (after an extension update).
+//  opt.selling: the Selling page counts as an ad page too. opt.dead: a page that does not answer may be reloaded. opt.delayMs: not before.
+async function rqEnqueue(tabId, src, opt) {
+  opt = opt || {};
+  const q = await rqEnsure();
+  const now = Date.now();
+  const j = q.find((x) => x.id === tabId);
+  if (j) {
+    j.selling = j.selling || !!opt.selling;
+    j.dead = j.dead || !!opt.dead;
+  } else {
+    q.push({ id: tabId, src: src, selling: !!opt.selling, dead: !!opt.dead, at: now, nb: opt.delayMs ? now + opt.delayMs : 0 });
+  }
+  rqSave();
+  rqKick();
+}
+
+function rqHas(tabId) {
+  return rqCurrent === tabId || (!!rqList && rqList.some((x) => x.id === tabId));
+}
+function rqHasSrc(src) {
+  return !!rqList && rqList.some((x) => x.src === src);
+}
+
+function rqKick() {
+  rqRun().catch(() => {});
+}
+
+// ---------- the pace: slow pages make the cycle longer ----------
+async function rqPaceGet() {
+  let p = { ema: 0, n: 0, at: 0, slowAt: 0 };
+  try {
+    const s = await chrome.storage.local.get(["mmRqPace"]);
+    if (s.mmRqPace) p = Object.assign(p, s.mmRqPace);
+  } catch (e) {
+    /* standard pace */
+  }
+  const now = Date.now();
+  if (p.n && now - p.at > RQ_FORGET_MS) p = { ema: 0, n: 0, at: 0, slowAt: p.slowAt || 0 };
+  p.mult = rqMultOf(p, now);
+  return p;
+}
+function rqMultOf(p, now) {
+  let m = 1;
+  if (p.n) {
+    if (p.ema >= 50000) m = 4;
+    else if (p.ema >= 35000) m = 3;
+    else if (p.ema >= RQ_SLOW_MS) m = 2;
+  }
+  if (p.slowAt && now - p.slowAt < 10 * 60 * 1000) m = Math.max(m, 2); // the Assistant said "slow" a moment ago
+  return m;
+}
+async function rqPaceSample(ms, ok, slowFlag) {
+  const p = await rqPaceGet();
+  const v = ok ? Math.min(ms, 120000) : RQ_LOAD_MAX_MS + 5000;
+  p.ema = p.n ? p.ema * 0.7 + v * 0.3 : v;
+  p.n = (p.n || 0) + 1;
+  p.at = Date.now();
+  if (slowFlag) p.slowAt = p.at;
+  try {
+    await chrome.storage.local.set({ mmRqPace: { ema: Math.round(p.ema), n: Math.min(p.n, 1000), at: p.at, slowAt: p.slowAt || 0 } });
+  } catch (e) {
+    /* optional */
+  }
+}
+// Time between two refreshes of the same tab right now (5 minutes, longer when pages load slowly).
+async function rqCycleMs() {
+  const p = await rqPaceGet();
+  return RQ_CYCLE_MS * p.mult;
+}
+
+// This laptop's share of the first refresh: laptop 01 = 0 s, laptop 02 = 11 s, ... laptop 25 = 264 s, plus up to 10 s of its own per profile.
+async function rqFirstOffsetMs() {
+  try {
+    const c = await getConfig();
+    const n = Number((/\d+/.exec(c.laptopName || "") || [])[0]) || 1;
+    let h = 0;
+    for (const ch of String(c.installId || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return ((n - 1) % 30) * 11000 + (h % 10000);
+  } catch (e) {
+    return 0;
+  }
+}
+
+// ---------- the Assistant: turns ----------
+async function rqCall(body) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 1500);
+  try {
+    const r = await fetch(RQ_HELPER + "/ext/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) return null; // an older Assistant has no turns (404)
+    const j = await r.json();
+    return j && j.ok === true ? j : null;
+  } catch (e) {
+    return null; // the Assistant is not running
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Waits for this profile's turn. mode "turn": go (the Assistant gives turns); "own": no Assistant, keep own pauses; "wait": gave up.
+async function rqTurn(instId) {
+  const t0 = Date.now();
+  let guard = 0;
+  while (Date.now() - t0 < RQ_TURN_MAX_MS && guard++ < 2000) {
+    const r = await rqCall({ i: instId, a: "ask" });
+    if (!r) return { mode: "own", slow: false };
+    if (r.go) return { mode: "turn", slow: !!r.slow };
+    await rqSleep(Math.max(300, Math.min(6000, Number(r.waitMs) || 1500)));
+  }
+  return { mode: "wait", slow: false };
+}
+
+// Own pauses when there is no Assistant to give turns: at least 15 seconds (longer when pages are slow) after the last refresh of this profile.
+async function rqOwnWait(mult) {
+  const gap = RQ_OWN_GAP_MS * mult + Math.floor(Math.random() * 5000);
+  const left = rqLastAt ? rqLastAt + gap - Date.now() : 0;
+  if (left > 0) await rqSleep(left);
+}
+
+// ---------- the worker ----------
+// After the reload, wait until the page has finished loading. Returns { ms, ok } (ok=false: it did not finish in 45 seconds).
+async function rqWaitLoaded(tabId) {
+  const t0 = Date.now();
+  let seenLoading = false;
+  let guard = 0;
+  while (Date.now() - t0 < RQ_LOAD_MAX_MS && guard++ < 400) {
+    await rqSleep(400);
+    let t;
+    try {
+      t = await chrome.tabs.get(tabId);
+    } catch (e) {
+      return { ms: Date.now() - t0, ok: true }; // the tab was closed meanwhile
+    }
+    if (t.status === "loading") seenLoading = true;
+    else if (t.status === "complete" && (seenLoading || Date.now() - t0 > 3000)) return { ms: Date.now() - t0, ok: true };
+  }
+  return { ms: RQ_LOAD_MAX_MS, ok: false };
+}
+
+async function rqNoteReload(tabId) {
+  try {
+    await serial(async () => {
+      const st = await tabState();
+      const rec = st[tabId] || { count: 0, at: Date.now(), seenAt: Date.now() };
+      rec.reloadAt = Date.now();
+      st[tabId] = rec;
+      await saveTabState(st);
+    });
+  } catch (e) {
+    /* optional */
+  }
+}
+
+// Resolves when nothing is being refreshed (for the tests and for "refresh now" buttons).
+async function rqIdle(maxMs) {
+  const t0 = Date.now();
+  let guard = 0;
+  while ((rqRunning || (rqList && rqList.some((j) => !j.nb || j.nb <= Date.now()) && guard < 5)) && guard++ < 4000 && Date.now() - t0 < (maxMs || 3600000)) await rqSleep(20);
+}
+
+async function rqRun() {
+  if (rqRunning) return;
+  rqRunning = true;
+  try {
+    const q = await rqEnsure();
+    const ids = await ensureIds();
+    let guard = 0;
+    while (q.length && guard++ < 600) {
+      const now = Date.now();
+      for (let i = q.length - 1; i >= 0; i--) if (now - (q[i].at || 0) > RQ_STALE_MS) q.splice(i, 1);
+      const job = q.find((j) => !j.nb || j.nb <= now);
+      if (!job) {
+        const next = Math.min.apply(null, q.map((j) => j.nb || 0));
+        clearTimeout(rqTimer);
+        if (q.length) rqTimer = setTimeout(rqKick, Math.max(1000, Math.min(next - now, 60000)));
+        break;
+      }
+      const turn = await rqTurn(ids.installId);
+      if (turn.mode === "wait") break; // tried again at the next minute
+      const pace = await rqPaceGet();
+      if (turn.mode === "own") await rqOwnWait(pace.mult);
+      const at = q.indexOf(job);
+      let res = { ms: 0, ok: true };
+      let did = false;
+      if (at >= 0) {
+        q.splice(at, 1);
+        rqSave();
+        try {
+          const t = await chrome.tabs.get(job.id).catch(() => null);
+          // looked at again right now: the list may be minutes old
+          if (t && !t.discarded && !(typeof waBusy !== "undefined" && waBusy.size) && (await mmTabSafeToReload(job.id, job.selling, job.dead))) {
+            rqCurrent = job.id;
+            await chrome.tabs.reload(job.id);
+            did = true;
+            res = await rqWaitLoaded(job.id);
+            rqLastAt = Date.now(); // own pauses count from the moment the page has loaded
+          }
+        } catch (e) {
+          res = { ms: 0, ok: true };
+        }
+      }
+      rqCurrent = -1;
+      if (turn.mode === "turn") await rqCall({ i: ids.installId, a: "done", ms: did ? Math.round(res.ms) : 0, ok: did ? res.ok : true });
+      if (did) {
+        await rqNoteReload(job.id);
+        await rqPaceSample(res.ms, res.ok, turn.slow);
+      }
+    }
+  } catch (e) {
+    /* the next look starts again */
+  } finally {
+    rqCurrent = -1;
+    rqRunning = false;
+  }
+}

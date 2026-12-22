@@ -61,6 +61,32 @@ function waDbg(patch, ev) {
   }).catch(() => {});
 }
 
+// 6.4.6: group chats are not sent to WhatsApp (the tick in Advanced can switch this off; on when nothing was ever stored).
+const waGroupSeen = new Map(); // name -> when it was last written in the details (at most once in 30 minutes)
+async function waSkipGroups() {
+  try {
+    return (await chrome.storage.local.get("skipGroups")).skipGroups !== false;
+  } catch (e) {
+    return true;
+  }
+}
+// takes the group chats out of a list; returns the customers only
+async function waNoGroups(chats) {
+  const list = chats || [];
+  if (!list.some((c) => c && c.grp)) return list;
+  if (!(await waSkipGroups())) return list;
+  const now = Date.now();
+  list.forEach((c) => {
+    if (!c || !c.grp || c.you) return;
+    const k = String(c.name || "").toLowerCase();
+    if (now - (waGroupSeen.get(k) || 0) < 30 * 60000) return;
+    waGroupSeen.set(k, now);
+    if (waGroupSeen.size > 100) waGroupSeen.clear();
+    waDbg({}, "Group chat not sent to WhatsApp: " + String(c.name || "").slice(0, 40));
+  });
+  return list.filter((c) => c && !c.grp);
+}
+
 // ---------- finding the laptop that is in charge ----------
 async function waPing(base, key, ms) {
   try {
@@ -260,6 +286,7 @@ function waNote(msg) {
   // our own temporary tabs only show chats we already know about
   if (msg.ownTab) msg = Object.assign({}, msg, { chats: (msg.chats || []).filter((c) => c && c.you), count: 0 });
   return waLocked(async () => {
+    msg = Object.assign({}, msg, { chats: await waNoGroups(msg.chats) }); // 6.4.6: no group chats
     const known = await waGet("waKnown", {}); // customer -> { t: last text seen, at }
     const outbox = await waGet("waOutbox", []);
     const replied = new Set(await waGet("waReplied", []));
@@ -436,7 +463,7 @@ async function waSweep(force) {
       return;
     }
     // every unread chat goes to the owner (the ones he already has are only repeated as a reminder, see waNote)
-    const unread = (r.chats || []).filter((c) => c && !c.you && c.src === "unread");
+    const unread = (await waNoGroups(r.chats)).filter((c) => c && !c.you && c.src === "unread");
     waDbg({}, unread.length ? "Messenger had " + unread.length + " unread customer chat" + (unread.length === 1 ? "" : "s") : "Messenger: nothing unread");
     await waNote({ type: "count", count: unread.length, chats: unread, rows: r.rows || [], fbState: "" });
     // chats still waiting for an answer (or unread): look again in 5 minutes, else in 20

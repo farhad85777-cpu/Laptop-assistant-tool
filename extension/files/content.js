@@ -165,10 +165,56 @@
         const dot = name.indexOf(" · "); // "Customer · Item" titles
         const ad = adNear(box);
         const url = box.closest('[role="main"]') && /\/t\/[^/]+/.test(location.pathname) ? location.origin + location.pathname : threadNear(box);
-        out.push({ name: dot > 0 ? name.slice(0, dot) : name, text: pm.you ? "You: " + pm.text : pm.text, you: pm.you, item: (dot > 0 ? name.slice(dot + 3) : "") || ad.title, price: ad.price, url: url, src: "open" });
+        out.push({ name: dot > 0 ? name.slice(0, dot) : name, text: pm.you ? "You: " + pm.text : pm.text, you: pm.you, item: (dot > 0 ? name.slice(dot + 3) : "") || ad.title, price: ad.price, url: url, grp: dot < 0 && !ad.title && memberList(name), src: "open" });
       }
     });
     return out;
+  }
+
+  // 6.4.6: a group chat (more than two people) is not a customer. Said only when sure; a Marketplace chat is never one.
+  // Two signs are used: the name of the chat is a list of its members ("Ali, Sara" / "Ali and 2 others"), or the last message
+  // is somebody else's with the sender in front ("Ali: hello") in a row that shows several faces.
+  const COMPANY_END = /^(inc|ltd|llc|co|plc|limited|sons|group|traders|trading|store|shop)$/i;
+  const ONE_NAME = /^[\p{L}\p{M}'\u2019\-.]{1,24}(?:\s[\p{L}\p{M}'\u2019\-.]{1,24}){0,2}$/u;
+  function isMarketplaceName(name) {
+    return /\s[\u00b7\u2022]\s/.test(String(name || "")); // "Customer \u00b7 Item"
+  }
+  function memberList(name) {
+    try {
+      let n = clean(name);
+      if (!n || isMarketplaceName(n)) return false;
+      let more = false;
+      const m = /^(.*?)[,\s]+and\s+\d+\s+others?$/i.exec(n);
+      if (m) {
+        more = true;
+        n = m[1];
+      }
+      const parts = n.split(/\s*,\s*/).filter(Boolean);
+      if (!parts.length || parts.some((x) => !ONE_NAME.test(x) || COMPANY_END.test(x))) return false;
+      return more ? parts.length >= 1 : parts.length >= 2;
+    } catch (e) {
+      return false;
+    }
+  }
+  function faces(a) {
+    try {
+      return a.querySelectorAll("img, svg image").length;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function groupRow(a, name, pm) {
+    try {
+      if (isMarketplaceName(name) || a.querySelector('a[href*="/marketplace/item/"], [href*="/marketplace/item/"]')) return false;
+      if (memberList(name)) return true;
+      if (pm && !pm.you && faces(a) >= 2) {
+        const sp = /^(\p{L}[\p{L}\p{M}'\u2019\-. ]{0,24}):\s+\S/u.exec(pm.text || "");
+        if (sp && !/^you$/i.test(clean(sp[1]))) return true;
+      }
+    } catch (e) {
+      /* not sure: not a group */
+    }
+    return false;
   }
 
   // The Messenger chat list (messages page or the dropdown): one link per conversation.
@@ -191,7 +237,7 @@
         item = name.slice(dot + 3).slice(0, 90);
         name = name.slice(0, dot);
       }
-      rows.push({ unread: unread, name: name, text: text.slice(0, 600), you: pm.you, item: item, url: threadUrl(a.href) });
+      rows.push({ unread: unread, name: name, text: text.slice(0, 600), you: pm.you, item: item, url: threadUrl(a.href), grp: groupRow(a, lines[0], pm) });
     });
     return rows;
   }
@@ -208,7 +254,7 @@
         else if (rows.length) chats = [rows[0]];
         else chats = [];
       }
-      return chats.slice(0, 8).map((c) => ({ name: clean(c.name).slice(0, 80), text: clean(c.text).slice(0, 600), you: !!c.you, item: clean(c.item).slice(0, 90), price: c.price || 0, url: c.url || "", src: c.src || (c.unread ? "unread" : "row") }));
+      return chats.slice(0, 8).map((c) => ({ name: clean(c.name).slice(0, 80), text: clean(c.text).slice(0, 600), you: !!c.you, item: clean(c.item).slice(0, 90), price: c.price || 0, url: c.url || "", grp: !!c.grp, src: c.src || (c.unread ? "unread" : "row") }));
     } catch (e) {
       return [];
     }
