@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "serverUrl": { "type": "string", "title": "Dashboard server address" },
+    "apiKey": { "type": "string", "title": "API key" },
+    "laptopName": { "type": "string", "title": "Laptop name" }
+  }
+}

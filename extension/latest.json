@@ -1,0 +1,148 @@
+{
+  "format": 1,
+  "product": "marketplace-monitor-extension",
+  "version": "6.4.5",
+  "built": "2026-12-22T10:46:15Z",
+  "files": [
+    {
+      "path": "background.js",
+      "sha256": "7bdfc21f944870ca45ebb98793adcb35c8b62d8de8d9fa244811dfc7617daefc",
+      "size": 36782
+    },
+    {
+      "path": "content.js",
+      "sha256": "f5ab1f557e6f4e66549b26a21d6bf12c04ab6efd0296f581c35a390b0a366667",
+      "size": 19233
+    },
+    {
+      "path": "guard.js",
+      "sha256": "e2c511a7e3e048ec7b5e216bf5723a4cb8a9609d620945084aed9a087e1fd807",
+      "size": 4082
+    },
+    {
+      "path": "heal.js",
+      "sha256": "0549cad680e8420624729615b761166b05c8d6fd75f57820507397a3ed262843",
+      "size": 3551
+    },
+    {
+      "path": "healpage.js",
+      "sha256": "1566e4461358f6918e8a8090b1fc789ed8fd21c176a78d7d0136ef2f3288a1f6",
+      "size": 3529
+    },
+    {
+      "path": "icons/icon128.png",
+      "sha256": "4db93a0ecc5305d2d403ca44e4318111fa501c0f95aad754913ff7ae33f7e1f7",
+      "size": 7195
+    },
+    {
+      "path": "icons/icon16.png",
+      "sha256": "19c03f77b63abbd31c31fa424b0a13e4d70477f72bba36f70a6f88ec99044d58",
+      "size": 733
+    },
+    {
+      "path": "icons/icon32.png",
+      "sha256": "cebb1d0b0fdf6af7a1dd413754daa7b78641a22018d75b26741ab8528ba5c93a",
+      "size": 1726
+    },
+    {
+      "path": "icons/icon48.png",
+      "sha256": "9aa240a354c78a9da3f2d06a453b046e78666855d50cbfef1c793ae62d613acd",
+      "size": 2680
+    },
+    {
+      "path": "library.html",
+      "sha256": "c03b3db91cd9152f2eadf86e247422799dfa871a60bcfcf3e26c08de41914e8e",
+      "size": 11945
+    },
+    {
+      "path": "library.js",
+      "sha256": "e7189a7e80d1d92ec37f43a5c5d0a890a6f186ef4c6b1b172429d21cb4ceb1cf",
+      "size": 31199
+    },
+    {
+      "path": "libshare.js",
+      "sha256": "b785b8a349d45138790b0ddb5dc35d64c221438fab91975065c1921e62d2d135",
+      "size": 4662
+    },
+    {
+      "path": "listing.js",
+      "sha256": "07d3a8d6797137e3a6abe00d443bd18cd93585e9dce98e69180cd271607a836e",
+      "size": 79684
+    },
+    {
+      "path": "local.js",
+      "sha256": "22d3af237ea2457edfc6d1e16c3b87c393d5f0255506388f404f7600430c1381",
+      "size": 23818
+    },
+    {
+      "path": "managed_schema.json",
+      "sha256": "2224a901ef72332f04dc019204e2aa64886847e1b0c711db50edb79fb6f822d9",
+      "size": 241
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "3b2f00477779d1f20d65d01ac43e7d576e77f56ba0c69b0f314c644cba4094dc",
+      "size": 1431
+    },
+    {
+      "path": "options.html",
+      "sha256": "b4977b9abf3f0782f1e3abfc8c941460f64a72b1ed5bce9442ea8bb0d6062568",
+      "size": 6956
+    },
+    {
+      "path": "options.js",
+      "sha256": "991d719296a01e303bbfc8f8aa2b5e49b91a58f4825a0977bfb0d2d93389ded4",
+      "size": 7734
+    },
+    {
+      "path": "popup.css",
+      "sha256": "475b011bceeecefc7c03f12c9be14bf35894cfc143ea59231c4a98ba6cdc5948",
+      "size": 6406
+    },
+    {
+      "path": "popup.html",
+      "sha256": "508b27d2f9dca6c66fcb543a85dce9250f60c90d8a2244a8acc4b81398b247a4",
+      "size": 867
+    },
+    {
+      "path": "popup.js",
+      "sha256": "081f30a3ec53c08d292ffe6cc0aa37ee325b784a2ef11b6bf44a9f5c6c3c8039",
+      "size": 15550
+    },
+    {
+      "path": "reply.js",
+      "sha256": "6c561fce02d06540eb32bcb077c2e1674eb9519622bb13f6562a13e37364b069",
+      "size": 41999
+    },
+    {
+      "path": "theme.css",
+      "sha256": "f4fbd8954b5d6de1635bb0757e33894cecd5774bd3557b7f2e1e08e289dbd28f",
+      "size": 3327
+    },
+    {
+      "path": "uk-locations.txt",
+      "sha256": "06d363ecc712072635714c3ca3c7092090a7a1e92206a1175dd115ed2532af19",
+      "size": 6923
+    },
+    {
+      "path": "update.js",
+      "sha256": "6222be03eb8a0b66e3c7a88e8e94dfce4862e79196cfc38b29b3452d2fa9058a",
+      "size": 7166
+    },
+    {
+      "path": "wa.js",
+      "sha256": "73bfae2d11960b0ffb246a009f0b75b525f1a85faf07f64d306034c5fb54ad13",
+      "size": 25971
+    },
+    {
+      "path": "wasend.js",
+      "sha256": "10ba6ab418f8de63ec87ff9d4e51022d7ddf2ff2f4b47751fc291c540c4b6800",
+      "size": 11771
+    }
+  ],
+  "keep": [
+    "config.js"
+  ],
+  "delete": [],
+  "note": "6.4.5: no refresh on ad pages, tabs in use or typed text"
+}

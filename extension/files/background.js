@@ -1,0 +1,874 @@
+importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "update.js", "heal.js");
+
+const VERSION = chrome.runtime.getManifest().version;
+const FB_URLS = ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://m.facebook.com/*", "https://www.messenger.com/*"];
+
+// ---------- identity and settings ----------
+// Everything has a sensible default, so nothing has to be typed in:
+//   laptop name / server address / key  -> typed override, else company policy (managed), else config.js
+//   profile name                        -> typed override, else the Facebook account name, else "Profile xxxx"
+function rnd(n) {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(n));
+  let out = "";
+  for (const b of bytes) out += chars[b % chars.length];
+  return out;
+}
+
+let idsPromise = null;
+function ensureIds() {
+  if (!idsPromise) {
+    idsPromise = (async () => {
+      const s = await chrome.storage.local.get(["installId", "fallbackId"]);
+      const upd = {};
+      if (!s.installId) upd.installId = rnd(12);
+      if (!s.fallbackId) upd.fallbackId = rnd(4);
+      if (Object.keys(upd).length) await chrome.storage.local.set(upd);
+      return Object.assign({}, s, upd);
+    })();
+  }
+  return idsPromise;
+}
+
+async function getManaged() {
+  try {
+    return (await chrome.storage.managed.get(null)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+async function getConfig() {
+  const ids = await ensureIds();
+  const s = await chrome.storage.local.get(["serverUrl", "apiKey", "laptopName", "profileName", "detectedName", "detectedId", "lastGoodUrl", "foundUrl"]);
+  const m = await getManaged();
+  return {
+    serverUrl: s.serverUrl || m.serverUrl || DEFAULT_CONFIG.serverUrl,
+    apiKey: s.apiKey || m.apiKey || DEFAULT_CONFIG.apiKey,
+    laptopName: s.laptopName || m.laptopName || DEFAULT_CONFIG.laptopName,
+    profileName: s.profileName || s.detectedName || "Profile " + ids.fallbackId,
+    profileSource: s.profileName ? "manual" : s.detectedName ? "auto" : "none",
+    accountId: s.detectedId || "",
+    installId: ids.installId,
+    managed: !!(m.serverUrl || m.apiKey || m.laptopName),
+    lastGoodUrl: s.lastGoodUrl || "",
+    foundUrl: s.foundUrl || ""
+  };
+}
+
+// The server address field may hold several addresses (separated by space, comma or ;). They are tried in order.
+function urlList(cfg) {
+  let list = String(cfg.serverUrl || "")
+    .split(/[\s,;]+/)
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter(Boolean)
+    .map((u) => (/^https?:\/\//i.test(u) ? u : "http://" + u));
+  // the address found by the automatic search (when the main laptop got a new IP) is tried first
+  if (cfg.foundUrl) list = [cfg.foundUrl].concat(list.filter((u) => u !== cfg.foundUrl));
+  if (cfg.lastGoodUrl && list.indexOf(cfg.lastGoodUrl) > 0) {
+    list = [cfg.lastGoodUrl].concat(list.filter((u) => u !== cfg.lastGoodUrl));
+  }
+  return list;
+}
+
+// ---------- talking to the dashboard ----------
+function setBadge() {
+  try {
+    chrome.action.setBadgeText({ text: "" }); // no red ERR badge: messages no longer depend on the dashboard
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+async function noteStatus(ok, error, kind) {
+  setBadge(ok);
+  const patch = ok ? { status: { lastOk: Date.now(), lastErr: "", lastErrKind: "", lastErrAt: 0 } } : null;
+  if (ok) {
+    await chrome.storage.local.set(patch);
+  } else {
+    const s = await chrome.storage.local.get("status");
+    const old = s.status || {};
+    await chrome.storage.local.set({ status: { lastOk: old.lastOk || 0, lastErr: error, lastErrKind: kind || "", lastErrAt: Date.now() } });
+  }
+}
+
+// ---------- finding the dashboard by itself ----------
+// If the main laptop gets a new address from the WiFi router (e.g. 192.168.1.40 -> 192.168.1.38),
+// the extension looks through the office network for the dashboard that has OUR key, remembers it, and carries on.
+let scanning = null;
+async function probe(base, key) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 1500);
+  try {
+    const r = await fetch(base + "/api/ping", { headers: { "X-API-Key": key }, signal: ctrl.signal, cache: "no-store" });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return !!(j && j.ok);
+  } catch (e) {
+    return false;
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function findDashboard(cfg, force) {
+  if (scanning) return scanning;
+  const st = await chrome.storage.local.get(["lastScanAt"]);
+  if (!force && st.lastScanAt && Date.now() - st.lastScanAt < 30 * 60 * 1000) return null; // at most every 30 minutes
+  scanning = (async () => {
+    await chrome.storage.local.set({ lastScanAt: Date.now() });
+    const known = urlList(Object.assign({}, cfg, { foundUrl: "", lastGoodUrl: "" }));
+    const ports = [];
+    const nets = [];
+    known.forEach((u) => {
+      const m = /^https?:\/\/(\d+)\.(\d+)\.(\d+)\.(\d+)(?::(\d+))?/i.exec(u);
+      const port = (m && m[5]) || ((/:(\d+)/.exec(u.replace(/^https?:\/\//, "")) || [])[1]) || "3000";
+      if (ports.indexOf(port) === -1) ports.push(port);
+      if (m && nets.indexOf(m[1] + "." + m[2] + "." + m[3]) === -1) nets.push(m[1] + "." + m[2] + "." + m[3]);
+    });
+    if (!ports.length) ports.push("3000");
+    ["192.168.1", "192.168.0"].forEach((n) => nets.indexOf(n) === -1 && nets.push(n));
+    const list = [];
+    ports.forEach((p) => list.push("http://localhost:" + p)); // this laptop is the main laptop
+    nets.forEach((n) => ports.forEach((p) => {
+      for (let i = 1; i < 255; i++) list.push("http://" + n + "." + i + ":" + p);
+    }));
+    let found = null;
+    let next = 0;
+    const worker = async () => {
+      while (!found && next < list.length) {
+        const base = list[next++];
+        if (known.indexOf(base) !== -1) continue; // already tried by the normal call
+        if (await probe(base, cfg.apiKey)) found = found || base;
+      }
+    };
+    await Promise.all(Array.from({ length: 48 }, worker));
+    if (found) await chrome.storage.local.set({ foundUrl: found, foundAt: Date.now() });
+    return found;
+  })();
+  try {
+    return await scanning;
+  } finally {
+    scanning = null;
+  }
+}
+
+async function call(path, method, makeBody, timeoutMs, noScan) {
+  const cfg = await getConfig();
+  if (!cfg.serverUrl || !cfg.apiKey || cfg.apiKey === "PASTE-API-KEY-HERE") {
+    const error = "Server address or API key is missing (Options > Advanced).";
+    await noteStatus(false, error, "config");
+    return { ok: false, kind: "config", error: error };
+  }
+  const urls = urlList(cfg);
+  let last = { ok: false, kind: "network", error: "No server address." };
+  for (const base of urls) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
+    try {
+      const init = { method: method, headers: { "X-API-Key": cfg.apiKey }, signal: ctrl.signal, cache: "no-store" };
+      if (makeBody) {
+        init.headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify(makeBody(cfg));
+      }
+      const res = await fetch(base + path, init);
+      clearTimeout(timer);
+      if (res.status === 402) {
+        last = { ok: false, kind: "license", error: "The dashboard license has ended. Contact Hamid 0312-6293929." };
+        continue;
+      }
+      if (res.status === 401) {
+        last = { ok: false, kind: "key", error: "Wrong API key." };
+        continue;
+      }
+      if (!res.ok) {
+        last = { ok: false, kind: "http", error: "Server replied " + res.status + "." };
+        continue;
+      }
+      if (cfg.lastGoodUrl !== base) chrome.storage.local.set({ lastGoodUrl: base });
+      await noteStatus(true, "");
+      try {
+        const j = await res.clone().json();
+        if (typeof j.refreshMin === "number") chrome.storage.local.set({ refreshMin: j.refreshMin });
+        if (j && "idRule" in j) chrome.storage.local.set({ idRule: j.idRule || null });
+      } catch (e) {
+        /* not JSON */
+      }
+      return { ok: true, base: base };
+    } catch (e) {
+      clearTimeout(timer);
+      last = {
+        ok: false,
+        kind: "network",
+        error: "Cannot reach the dashboard at " + base + ". If it works with the VPN off but not with the VPN on, the VPN is blocking the local network."
+      };
+    }
+  }
+  if (last.kind === "network" && !noScan && cfg.apiKey) {
+    const found = await findDashboard(cfg, false);
+    if (found) return call(path, method, makeBody, timeoutMs, true);
+  }
+  await noteStatus(false, last.error, last.kind);
+  return last;
+}
+
+// ---------- Ads Library: send from one profile, the other profiles pick it up ----------
+async function serverFetch(path, init, timeoutMs) {
+  const cfg = await getConfig();
+  let lastErr = "Cannot reach the dashboard.";
+  for (const base of urlList(cfg)) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+    try {
+      const res = await fetch(base + path, Object.assign({ cache: "no-store", signal: ctrl.signal }, init || {}, { headers: Object.assign({ "X-API-Key": cfg.apiKey }, (init && init.headers) || {}) }));
+      clearTimeout(timer);
+      if (res.status === 401) return { ok: false, error: "Wrong API key." };
+      return { ok: true, res: res, cfg: cfg };
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = "Cannot reach the dashboard at " + base + ".";
+    }
+  }
+  const found = await findDashboard(cfg, false);
+  if (found) return serverFetch(path, init, timeoutMs);
+  return { ok: false, error: lastErr + " The main laptop must be on." };
+}
+async function identity() {
+  const c = await getConfig();
+  return { laptop: c.laptopName, profile: c.profileName, accountId: c.accountId, installId: c.installId, extVersion: VERSION };
+}
+
+// ---------- Listing Helper ----------
+async function extFetch(path, init) {
+  const cfg = await getConfig();
+  let lastErr = "Cannot reach the dashboard.";
+  for (const base of urlList(cfg)) {
+    try {
+      const res = await fetch(base + path + (path.indexOf("?") === -1 ? "?" : "&") + "i=" + encodeURIComponent(cfg.installId), Object.assign({ cache: "no-store", signal: AbortSignal.timeout(60000) }, init || {}, { headers: Object.assign({ "X-API-Key": cfg.apiKey }, (init && init.headers) || {}) }));
+      if (res.status === 402) return { res: null, error: "The dashboard license has ended. Contact Hamid 0312-6293929." };
+      if (res.status === 401) return { res: null, error: "Wrong API key." };
+      return { res: res };
+    } catch (e) {
+      lastErr = "Cannot reach the dashboard at " + base + ".";
+    }
+  }
+  return { res: null, error: lastErr };
+}
+async function extGet(path) {
+  const r = await extFetch(path);
+  if (!r.res) return { ok: false, error: r.error };
+  if (!r.res.ok) return { ok: false, error: "Server replied " + r.res.status };
+  return Object.assign({ ok: true }, await r.res.json());
+}
+async function extCall(method, path, body) {
+  if (!/^\/api\/ext\//.test(String(path))) return { ok: false, error: "bad path" };
+  const r = await extFetch(path, method === "POST" ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) } : undefined);
+  if (!r.res) return { ok: false, error: r.error };
+  let j = {};
+  try {
+    j = await r.res.json();
+  } catch (e) {
+    j = {};
+  }
+  if (!r.res.ok) return Object.assign({ ok: false, error: j.error || "Server replied " + r.res.status }, j);
+  return Object.assign({ ok: true }, j);
+}
+const photoCache = new Map();
+async function adPhoto(id) {
+  if (!/^[a-f0-9]{16}\.(jpg|png|webp)$/.test(String(id))) return { ok: false };
+  if (photoCache.has(id)) return { ok: true, dataUrl: photoCache.get(id) };
+  const r = await extFetch("/api/ext/photo/" + id);
+  if (!r.res || !r.res.ok) return { ok: false, error: r.error || "Photo not found" };
+  const buf = new Uint8Array(await r.res.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  const dataUrl = "data:" + (r.res.headers.get("content-type") || "image/jpeg") + ";base64," + btoa(bin);
+  if (photoCache.size > 30) photoCache.clear();
+  photoCache.set(id, dataUrl);
+  return { ok: true, dataUrl: dataUrl };
+}
+async function adPosted(msg) {
+  const cfg = await getConfig();
+  const r = await extFetch("/api/ext/posted", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ installId: cfg.installId, adId: msg.adId, version: msg.version, location: msg.location })
+  });
+  if (!r.res) return { ok: false, error: r.error };
+  return r.res.json();
+}
+
+async function handleCount(msg) {
+  // a new unread message from a customer we were waiting for: no follow-up reminder for him
+  if (Number(msg.count) > 0) (msg.chats || []).forEach((c) => c && !c.you && c.name && serial(() => fuCustomerSpoke(c.name)).catch(() => {}));
+  if (msg.accountName) {
+    const s = await chrome.storage.local.get(["detectedName", "detectedId"]);
+    const id = msg.accountId || "";
+    if (s.detectedName !== msg.accountName || (s.detectedId || "") !== id) {
+      await chrome.storage.local.set({ detectedName: msg.accountName, detectedId: id });
+    }
+  }
+  if (msg.fbState) {
+    // logged in / logged out / checkpoint, for the owner's "ids" question
+    const o = await chrome.storage.local.get(["fbState", "fbStateAt"]);
+    if (o.fbState !== msg.fbState || Date.now() - (o.fbStateAt || 0) > 60000) await chrome.storage.local.set({ fbState: msg.fbState, fbStateAt: Date.now() });
+  }
+  waNote(msg).catch(() => {});
+}
+
+// Once a minute: "this Chrome profile is alive" plus how many Facebook tabs are open and whether Chrome put them to sleep.
+async function beat() {
+  let fbTabs;
+  let discarded;
+  try {
+    const tabs = await chrome.tabs.query({ url: FB_URLS });
+    fbTabs = tabs.length;
+    discarded = tabs.filter((t) => t.discarded).length;
+    for (const t of tabs) await onTabTitle(t);
+    await serial(() => refreshSleeping(tabs)); // same queue as the title watcher (no lost updates)
+    // a number stays on a tab and no tab shows a chat list: look into Messenger now and then (at most every 20 minutes)
+    try {
+      const sw = await tabState();
+      const top = Math.max.apply(null, Object.values(sw).map((x) => x.count || 0).concat([0]));
+      if ((top > 0 || (await waPending())) && !tabs.some((t) => /\/messages|messenger\.com|marketplace\/inbox/.test(t.url || ""))) waSweep(false).catch(() => {});
+    } catch (e) {
+      /* optional */
+    }
+    pullFolder().catch(() => {});
+  } catch (e) {
+    /* tab info is optional */
+  }
+  waPoll().catch(() => {});
+  await sendAlive({ fbTabs: fbTabs, discarded: discarded });
+}
+// Ads posted per day, live ads, renews and the Marketplace state go to the dashboard's IDs page.
+async function idExtras() {
+  const out = {};
+  try {
+    out.listing = listingSummary(await libLoad());
+  } catch (e) {
+    /* the Ads Library is optional */
+  }
+  const s = await chrome.storage.local.get(["mpState", "mpAt", "mpLimit", "act"]);
+  const act = JSON.parse(JSON.stringify(s.act || {}));
+  // posting an ad is work too: its time goes into the attendance slots
+  try {
+    const st = await libLoad();
+    const since = Date.now() - 62 * 864e5;
+    st.posts.forEach((e) => {
+      if (!e.ts || e.ts < since) return;
+      const k = dayKeyBg(e.ts);
+      markSlot(act[k] || (act[k] = { likes: 0, comments: 0, videoSec: 0, feedSec: 0 }), e.ts);
+    });
+  } catch (e) {
+    /* no library */
+  }
+  if (Object.keys(act).length) out.activity = { days: act };
+  // a "blocked" seen once stays until a Marketplace page loads normally again
+  if (s.mpState) out.mpState = s.mpState;
+  if (s.mpLimit) out.mpLimit = s.mpLimit;
+  return out;
+}
+async function sendAlive(extra) {
+  const id = await identity();
+  const more = await idExtras();
+  return call("/api/report", "POST", () => Object.assign({ kind: "alive" }, extra || {}, more, id));
+}
+// Likes, comments and minutes from the Facebook tabs, added up per day (40 days kept).
+async function addActivity(m) {
+  const s = await chrome.storage.local.get("act");
+  const act = s.act && typeof s.act === "object" ? s.act : {};
+  const d = new Date();
+  const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const x = act[k] || (act[k] = { likes: 0, comments: 0, videoSec: 0, feedSec: 0 });
+  const n = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0)));
+  x.likes += n(m.likes, 200);
+  x.comments += n(m.comments, 100);
+  x.videoSec += n(m.videoSec, 600);
+  x.feedSec += n(m.feedSec, 600);
+  // when the employee worked (attendance): first, last and the 15-minute slot of now
+  if (m.work || n(m.likes, 200) || n(m.comments, 100) || n(m.videoSec, 600) || n(m.feedSec, 600)) markSlot(x, Date.now());
+  const keys = Object.keys(act).sort();
+  while (keys.length > 62) delete act[keys.shift()];
+  await chrome.storage.local.set({ act: act });
+}
+function markSlot(x, ts) {
+  if (!x.first || ts < x.first) x.first = ts;
+  if (ts > (x.last || 0)) x.last = ts;
+  const d = new Date(ts);
+  const i = Math.floor((d.getHours() * 60 + d.getMinutes()) / 15);
+  const hex = /^[0-9a-f]{24}$/.test(x.slots || "") ? x.slots.split("") : "0".repeat(24).split("");
+  hex[Math.floor(i / 4)] = (parseInt(hex[Math.floor(i / 4)], 16) | (8 >> i % 4)).toString(16);
+  x.slots = hex.join("");
+}
+function dayKeyBg(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+// ---------- Reply helper ----------
+// Texts come from the dashboard (Settings > Reply helper); the last good copy is kept for when it cannot be reached.
+let rhCache = null;
+async function rhData(force) {
+  if (!force && rhCache && Date.now() - rhCache.at < 5 * 60000) return rhCache.data;
+  const r = await extGet("/api/ext/replies");
+  if (r.ok) {
+    rhCache = { at: Date.now(), data: r };
+    await chrome.storage.local.set({ rhSaved: r });
+    return r;
+  }
+  const s = await chrome.storage.local.get("rhSaved");
+  return s.rhSaved ? Object.assign({ offline: true }, s.rhSaved) : { ok: false, offline: true, error: r.error };
+}
+// Price of an ad from this profile's Ads Library, by its title (used when the chat shows no price).
+async function rhLibPrice(title) {
+  const t = String(title || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (!t) return 0;
+  const st = await libLoad();
+  for (const b of st.batches) for (const sl of b.slots || []) if (String(sl.title || "").toLowerCase().trim() === t && sl.price) return Number(sl.price) || 0;
+  for (const a of st.ads) for (const v of a.versions || []) if (String(v.title || "").toLowerCase().trim() === t && a.price) return Number(a.price) || 0;
+  return 0;
+}
+// Follow-up: after the employee answers, wait for the customer; no answer in 5 minutes -> a reminder.
+async function fuSent(m, tabId) {
+  const name = String(m.name || "").trim();
+  if (!name) return;
+  const s = await chrome.storage.local.get("fuWait");
+  const w = s.fuWait || {};
+  const k = name.toLowerCase();
+  if (m.followup) {
+    delete w[k]; // the follow-up itself was sent: no second reminder
+    extCall("POST", "/api/ext/followup", { what: "done" }).catch(() => {});
+  } else {
+    const min = (rhCache && rhCache.data && rhCache.data.followMin) || 5;
+    w[k] = { name: name, at: Date.now(), url: String(m.url || ""), tabId: tabId || null, due: Date.now() + min * 60000 };
+    chrome.alarms.create("fu-check", { when: Date.now() + min * 60000 + 2000 });
+  }
+  await chrome.storage.local.set({ fuWait: w });
+}
+async function fuCustomerSpoke(name) {
+  const k = String(name || "").toLowerCase().trim();
+  if (!k) return;
+  const s = await chrome.storage.local.get(["fuWait", "fuWant"]);
+  const w = s.fuWait || {};
+  const want = s.fuWant || {};
+  if (!w[k] && !want[k]) return;
+  delete w[k];
+  delete want[k];
+  await chrome.storage.local.set({ fuWait: w, fuWant: want });
+}
+async function fuCheck() {
+  const s = await chrome.storage.local.get(["fuWait", "fuWant"]);
+  const w = s.fuWait || {};
+  const want = s.fuWant || {};
+  let next = 0;
+  for (const k of Object.keys(w)) {
+    const x = w[k];
+    if (Date.now() - x.at > 6 * 3600e3) {
+      delete w[k];
+      continue;
+    }
+    if (Date.now() >= x.due) {
+      want[k] = { name: x.name, url: x.url, tabId: x.tabId, at: Date.now() };
+      delete w[k];
+      extCall("POST", "/api/ext/followup", { what: "due" }).catch(() => {});
+    } else if (!next || x.due < next) next = x.due;
+  }
+  await chrome.storage.local.set({ fuWait: w, fuWant: want });
+  if (next) chrome.alarms.create("fu-check", { when: next + 2000 });
+}
+// The Facebook page saw Marketplace blocked / working, or "You've reached your limit".
+async function onMarketplace(msg) {
+  const s = await chrome.storage.local.get(["mpState", "mpLimit"]);
+  const set = {};
+  if (msg.state === "ok" || msg.state === "blocked") {
+    set.mpState = msg.state;
+    set.mpAt = Date.now();
+  }
+  const today = new Date();
+  const dk = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  if (msg.limit) set.mpLimit = dk;
+  await chrome.storage.local.set(set);
+  const changed = (set.mpState && set.mpState !== s.mpState) || (set.mpLimit && set.mpLimit !== s.mpLimit);
+  if (changed) await sendAlive({}); // the dashboard alerts at once, not after the next heartbeat
+}
+
+async function diagnose() {
+  const cfg = await getConfig();
+  const out = [];
+  for (const base of urlList(cfg)) {
+    const t0 = Date.now();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const res = await fetch(base + "/api/ping", { headers: { "X-API-Key": cfg.apiKey }, signal: ctrl.signal, cache: "no-store" });
+      clearTimeout(timer);
+      out.push({ url: base, reachable: true, status: res.status, ms: Date.now() - t0 });
+    } catch (e) {
+      clearTimeout(timer);
+      out.push({ url: base, reachable: false, error: e && e.name === "AbortError" ? "timeout" : "network", ms: Date.now() - t0 });
+    }
+  }
+  if (!out.some((r) => r.reachable && r.status === 200) && cfg.apiKey) {
+    const t0 = Date.now();
+    const found = await findDashboard(cfg, true);
+    if (found) out.push({ url: found, reachable: true, status: 200, ms: Date.now() - t0, found: true });
+  }
+  return out;
+}
+
+async function info() {
+  const cfg = await getConfig();
+  const s = await chrome.storage.local.get(["status", "pending"]);
+  let fbTabs = null;
+  let discarded = 0;
+  try {
+    const tabs = await chrome.tabs.query({ url: FB_URLS });
+    fbTabs = tabs.length;
+    discarded = tabs.filter((t) => t.discarded).length;
+  } catch (e) {
+    /* ignore */
+  }
+  return {
+    laptop: cfg.laptopName,
+    profile: cfg.profileName,
+    profileSource: cfg.profileSource,
+    managed: cfg.managed,
+    version: VERSION,
+    urls: urlList(cfg),
+    status: s.status || {},
+    pending: !!s.pending,
+    fbTabs: fbTabs,
+    discarded: discarded
+  };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg) return;
+  if (msg.type === "count") {
+    if (sender && sender.tab && waBusy.has(sender.tab.id)) msg.ownTab = true;
+    onPageCount(msg, sender).catch((e) => console.error(e));
+  } else if (msg.type === "act") {
+    serial(() => addActivity(msg)).catch(() => {});
+  } else if (msg.type === "rh") {
+    rhData(!!msg.force).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  } else if (msg.type === "rhLibPrice") {
+    rhLibPrice(msg.title).then((p) => sendResponse({ ok: true, price: p }), () => sendResponse({ ok: false, price: 0 }));
+    return true;
+  } else if (msg.type === "rhStatus") {
+    extCall("POST", "/api/ext/customer", { customer: msg.customer, status: msg.status }).then(sendResponse);
+    return true;
+  } else if (msg.type === "rhOrder") {
+    extCall("POST", "/api/ext/order", msg.order || {}).then((r) => {
+      if (r.ok) serial(() => addActivity({ work: true })).catch(() => {});
+      sendResponse(r);
+    });
+    return true;
+  } else if (msg.type === "rhSent") {
+    serial(() => fuSent(msg, sender.tab && sender.tab.id)).catch(() => {});
+    serial(() => addActivity({ work: true })).catch(() => {});
+  } else if (msg.type === "rhSpoke") {
+    serial(() => fuCustomerSpoke(msg.name)).catch(() => {});
+  } else if (msg.type === "rhWant") {
+    chrome.storage.local.get("fuWant").then((s) => sendResponse({ ok: true, want: s.fuWant || {} }));
+    return true;
+  } else if (msg.type === "myscore") {
+    extGet("/api/ext/myscore").then(sendResponse);
+    return true;
+  } else if (msg.type === "mp") {
+    onMarketplace(msg).catch(() => {});
+  } else if (msg.type === "ext") {
+    // Listing Helper: everything is kept in this Chrome profile (no server needed).
+    getConfig()
+      .then((cfg) => localExt(msg.method, msg.path, msg.body, cfg))
+      .then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  } else if (msg.type === "ads") {
+    getConfig()
+      .then((cfg) => localExt("GET", "/api/ext/ads", {}, cfg))
+      .then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  } else if (msg.type === "adPhoto") {
+    photoGet(msg.id).then((d) => sendResponse(d ? { ok: true, dataUrl: d } : { ok: false, error: "Photo not found" }));
+    return true;
+  } else if (msg.type === "adPosted") {
+    getConfig()
+      .then((cfg) => localExt("POST", "/api/ext/posted", { adId: msg.adId, version: msg.version, location: msg.location }, cfg))
+      .then(sendResponse);
+    return true;
+  } else if (msg.type === "lib") {
+    getConfig()
+      .then((cfg) => libAction(msg, cfg))
+      .then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  } else if (msg.type === "openTabs") {
+    openAdTabs(msg.batchId).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  } else if (msg.type === "mySlot") {
+    tabSlots().then((m) => {
+      const x = sender.tab && m[sender.tab.id];
+      sendResponse({ ok: true, slot: x ? x.slot : null });
+    });
+    return true;
+  } else if (msg.type === "slotDone") {
+    if (sender.tab) forgetTab(sender.tab.id);
+  } else if (msg.type === "pullLib") {
+    pullFolder(true)
+      .then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  } else if (msg.type === "openLibrary") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("library.html") + (msg.section ? "#" + msg.section : "") });
+  } else if (msg.type === "poll") {
+    waPoll().catch(() => {});
+  } else if (msg.type === "waInfo") {
+    waInfo().then(sendResponse);
+    return true;
+  } else if (msg.type === "waPressing") {
+    waPressed.add(msg.id); // from here on the reply may have gone: it is never tried again
+    sendResponse({ ok: true });
+  } else if (msg.type === "test") {
+    identity()
+      .then((id) => call("/api/report", "POST", () => Object.assign({ test: true }, id)))
+      .then(sendResponse);
+    return true; // async response
+  } else if (msg.type === "ping") {
+    call("/api/ping", "GET").then(sendResponse);
+    return true;
+  } else if (msg.type === "diagnose") {
+    diagnose().then(sendResponse);
+    return true;
+  } else if (msg.type === "info") {
+    info().then(sendResponse);
+    return true;
+  } else if (msg.type === "mmAlive") {
+    ensureAlarm(); // a page says hello: the minute timer is put back if it was lost
+    sendResponse({ ok: true, v: VERSION });
+  } else if (msg.type === "updInfo") {
+    updInfo().then(sendResponse, () => sendResponse(null));
+    return true;
+  } else if (msg.type === "updNow") {
+    updTick().then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+    return true;
+  }
+});
+
+// ---------- "Open all in tabs": one Create listing tab per ad ----------
+const CREATE_URL = "https://www.facebook.com/marketplace/create/item";
+async function tabSlots() {
+  const s = await (chrome.storage.session || chrome.storage.local).get(["mmTabSlots"]);
+  return s.mmTabSlots || {};
+}
+async function saveTabSlots(m) {
+  await (chrome.storage.session || chrome.storage.local).set({ mmTabSlots: m });
+}
+async function forgetTab(id) {
+  const m = await tabSlots();
+  if (m[id]) {
+    delete m[id];
+    await saveTabSlots(m);
+  }
+}
+async function openAdTabs(batchId) {
+  const cfg = await getConfig();
+  const s = await localExt("POST", "/api/ext/batch/start", { batchId: batchId, mode: "tabs" }, cfg);
+  if (!s.ok) return s;
+  const slots = s.run.batch.slots.slice(0, 10);
+  const map = {}; // tabs from an older run are forgotten
+  for (let i = 0; i < slots.length; i++) {
+    const t = await chrome.tabs.create({ url: CREATE_URL, active: i === 0 });
+    map[t.id] = { slot: i, batchId: batchId, at: Date.now() };
+    await saveTabSlots(map); // saved at once, so the new tab finds its ad even if it loads fast
+    try {
+      await chrome.tabs.update(t.id, { autoDiscardable: false });
+    } catch (e) {}
+  }
+  return { ok: true, opened: slots.length };
+}
+chrome.tabs.onRemoved.addListener((id) => forgetTab(id).catch(() => {}));
+
+// ---------- watching Facebook tabs from the background (never sleeps) ----------
+// Chrome puts windows that are behind other windows to sleep, so the page itself may not notice new
+// messages. The tab title, however, is visible here at once, and sleeping tabs are refreshed now and then.
+const sess = chrome.storage.session || chrome.storage.local;
+function isFbUrl(u) {
+  return /^https:\/\/(www\.|web\.|m\.)?facebook\.com\/|^https:\/\/www\.messenger\.com\//.test(String(u || ""));
+}
+function titleCount(t) {
+  const m = /^\((\d+)\+?\)/.exec(String(t || ""));
+  return m ? parseInt(m[1], 10) : 0;
+}
+async function tabState() {
+  const s = await sess.get(["mmTabs"]);
+  return s.mmTabs || {};
+}
+async function saveTabState(st) {
+  await sess.set({ mmTabs: st });
+}
+let lastTitleReport = 0;
+// Facebook makes the title blink when a message arrives: "(1) Facebook" <-> "Ali sent you a message".
+// A title without a number therefore does NOT mean "0 unread": the number only counts as 0 after
+// 12 seconds without any number, and never while the page is (re)loading.
+const BLINK_MS = 12000;
+let tabQueue = Promise.resolve();
+function serial(fn) {
+  // one job that never ends must not hold up the next ones: after 3 minutes the queue moves on
+  const run = () => Promise.race([Promise.resolve().then(fn), new Promise((r) => setTimeout(r, 180000))]);
+  const p = tabQueue.then(run, run);
+  tabQueue = p.catch(() => {});
+  return p;
+}
+const recheckTimers = {};
+function stableCount(rec, raw, loading, now) {
+  rec = Object.assign({ count: 0, at: now }, rec || {});
+  if (raw > 0) {
+    rec.lastNumAt = now;
+    rec.zeroSince = 0;
+    if (rec.count !== raw) {
+      rec.count = raw;
+      rec.at = now;
+    }
+    return rec;
+  }
+  if (loading || !rec.count) return rec;
+  if (!rec.zeroSince) rec.zeroSince = now;
+  if (now - rec.zeroSince >= BLINK_MS && now - (rec.lastNumAt || 0) >= BLINK_MS) {
+    rec.count = 0;
+    rec.at = now;
+    rec.zeroSince = 0;
+  }
+  return rec;
+}
+function scheduleRecheck(tabId) {
+  clearTimeout(recheckTimers[tabId]);
+  recheckTimers[tabId] = setTimeout(() => {
+    delete recheckTimers[tabId];
+    chrome.tabs.get(tabId).then((t) => onTabTitle(t), () => {});
+  }, BLINK_MS + 800);
+}
+// raw = the number Facebook shows right now (0 = no number); returns {changed, total}
+async function updateTab(tabId, raw, loading) {
+  const st = await tabState();
+  const old = st[tabId];
+  const rec = stableCount(old, raw, loading, Date.now());
+  st[tabId] = rec;
+  await saveTabState(st);
+  if (rec.count > 0 && raw === 0 && !loading) scheduleRecheck(tabId);
+  const total = Math.max.apply(null, Object.values(st).map((x) => x.count || 0).concat([0]));
+  return { changed: !old || old.count !== rec.count, total: total };
+}
+function onTabTitle(tab) {
+  if (!tab || !isFbUrl(tab.url)) return Promise.resolve();
+  return serial(async () => {
+    const u = await updateTab(tab.id, titleCount(tab.title), tab.status !== "complete");
+    if (!u.changed) return;
+    let info = null;
+    try {
+      info = await waWithin(15000, chrome.tabs.sendMessage(tab.id, { type: "collect" }), null); // a frozen page must never stop the others
+    } catch (e) {
+      info = null;
+    }
+    // the page shows a new number but no unread chat (home, Marketplace dashboard...): look into Messenger ourselves
+    if (u.total > 0 && !waBusy.has(tab.id) && info && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) waSweep(true).catch(() => {});
+    const msg = Object.assign({ chats: [], rows: [], fbState: "" }, info || {}, { type: "count", ownTab: waBusy.has(tab.id) });
+    msg.count = u.total;
+    lastTitleReport = Date.now();
+    await handleCount(msg);
+  });
+}
+// reports from the page itself go through the same blink filter
+function onPageCount(msg, sender) {
+  if (!sender || !sender.tab || sender.tab.id === undefined) return handleCount(msg);
+  return serial(async () => {
+    const u = await updateTab(sender.tab.id, Number(msg.count) || 0, false);
+    msg.count = u.total;
+    await handleCount(msg);
+  });
+}
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.title !== undefined || change.status === "complete") onTabTitle(tab).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const st = await tabState();
+  if (st[tabId]) {
+    delete st[tabId];
+    await saveTabState(st);
+  }
+});
+
+// Facebook tabs that are hidden and quiet are reloaded every few minutes, so their unread number is fresh.
+// Never the tab you are looking at, never while creating or editing a listing or on the Selling page, never a tab
+// that holds typed text or was used in the last 10 minutes (6.4.4).
+async function refreshSleeping(tabs) {
+  const s = await chrome.storage.local.get(["refreshMin"]);
+  const mins = 3;
+  if (!mins) return;
+  const st = await tabState();
+  const now = Date.now();
+  let changed = false;
+  for (const t of tabs) {
+    try {
+      chrome.tabs.update(t.id, { autoDiscardable: false }).catch(() => {});
+    } catch (e) {
+      /* older Chrome */
+    }
+    if (t.status !== "complete" || mmIsAdUrl(t.url, true)) continue;
+    let focused = false;
+    try {
+      const w = await chrome.windows.get(t.windowId);
+      focused = w.focused && w.state !== "minimized";
+    } catch (e) {
+      focused = false;
+    }
+    if ((focused && t.active) || waBusy.size) continue; // nothing is reloaded while a reply is going out
+    const rec = st[t.id] || { count: titleCount(t.title), at: now, seenAt: now };
+    const last = Math.max(rec.at || 0, rec.reloadAt || 0);
+    if (now - last >= mins * 60000) {
+      // looked at again right now: the tab may have become an ad page, may hold typed text or may just have been used
+      if (!(await mmTabSafeToReload(t.id, true))) {
+        if (!st[t.id]) {
+          st[t.id] = rec;
+          changed = true;
+        }
+        continue; // tried again at the next minute
+      }
+      rec.reloadAt = now;
+      st[t.id] = rec;
+      changed = true;
+      chrome.tabs.reload(t.id).catch(() => {});
+    } else if (!st[t.id]) {
+      st[t.id] = rec;
+      changed = true;
+    }
+  }
+  if (changed) await saveTabState(st);
+}
+
+// ---------- heartbeat alarm ----------
+function ensureAlarm() {
+  chrome.alarms.get("beat", (a) => {
+    if (!a) chrome.alarms.create("beat", { delayInMinutes: 0.3, periodInMinutes: 1 });
+  });
+  chrome.alarms.get("wapoll", (a) => {
+    if (!a) chrome.alarms.create("wapoll", { delayInMinutes: 0.25, periodInMinutes: 0.5 });
+  });
+}
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "beat") beat().catch((e) => console.error(e));
+  if (alarm.name === "beat") updTick().catch(() => {});
+  if (alarm.name === "beat") healTick().catch(() => {});
+  if (alarm.name === "wapoll") waPoll().catch(() => {});
+  if (alarm.name === "fu-check") serial(() => fuCheck()).catch(() => {});
+});
+ensureAlarm();
+chrome.runtime.onStartup.addListener(ensureAlarm);
+updStart().catch(() => {});
+// Clicking the extension icon opens the Ads Library (the status page is one click away from there).
+chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL("library.html") }));
+
+// Right after "Load unpacked" the status page opens by itself (not when the company policy installed it).
+chrome.runtime.onInstalled.addListener(async (details) => {
+  ensureAlarm();
+  if (details.reason === "install") {
+    const cfg = await getConfig();
+    if (!cfg.managed) chrome.runtime.openOptionsPage();
+  }
+});

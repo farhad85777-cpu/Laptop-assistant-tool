@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marketplace Monitor - Status</title>
+  <style>
+    :root {
+      --bg: #f4f6fb; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
+      --brand: #2563eb; --ok: #15803d; --okbg: #dcfce7; --bad: #b91c1c; --badbg: #fee2e2; --warn: #b45309; --warnbg: #fef3c7;
+      --info: #1d4ed8; --infobg: #e0ecff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1220; --card: #121a2b; --ink: #e6ebf5; --muted: #93a1b8; --line: #243049;
+        --brand: #60a5fa; --ok: #4ade80; --okbg: #12301f; --bad: #f87171; --badbg: #3a1717; --warn: #fbbf24; --warnbg: #3a2c0c;
+        --info: #93c5fd; --infobg: #14284d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 32px 16px 56px; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+    header img { width: 44px; height: 44px; border-radius: 11px; box-shadow: 0 4px 14px rgba(37, 99, 235, .35); }
+    h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+    .sub { color: var(--muted); font-size: 13.5px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(15, 23, 42, .04); }
+    .row { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .row:last-child { border-bottom: 0; }
+    .k { width: 118px; flex: none; color: var(--muted); font-size: 13.5px; padding-top: 1px; }
+    .v { flex: 1; min-width: 0; word-break: break-word; font-weight: 600; }
+    .v small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+    .pill { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+    .ok .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--okbg); }
+    .bad .dot { background: var(--bad); box-shadow: 0 0 0 3px var(--badbg); }
+    .wait .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warnbg); }
+    .ok { color: var(--ok); } .bad { color: var(--bad); } .wait { color: var(--warn); }
+    .note { border-radius: 12px; padding: 12px 15px; margin-top: 16px; font-size: 14px; }
+    .note.info { background: var(--infobg); color: var(--info); }
+    .note.bad { background: var(--badbg); color: var(--bad); }
+    .note b { display: block; margin-bottom: 2px; }
+    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button:hover { filter: brightness(.97); } button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid rgba(37, 99, 235, .45); outline-offset: 2px; }
+    #diag { margin-top: 14px; display: none; }
+    #diag .row { padding: 11px 18px; }
+    details { margin-top: 22px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+    label { display: block; margin-top: 14px; font-weight: 600; font-size: 14px; }
+    label small { display: block; color: var(--muted); font-weight: 400; }
+    input { width: 100%; padding: 9px 11px; margin-top: 5px; font: inherit; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+    #msg { margin-top: 12px; min-height: 20px; color: var(--muted); font-size: 14px; }
+    .ver { margin-top: 26px; text-align: center; color: var(--muted); font-size: 12.5px; }
+  </style>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="icons/icon128.png" alt="">
+      <div>
+        <h1>Marketplace Monitor <span style="font-weight:500;color:var(--muted);font-size:14px">by Hamid</span></h1>
+        <div class="sub">Nothing to set up. Keep Facebook open in this Chrome profile.</div>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="row"><div class="k">Laptop</div><div class="v" id="laptop">...</div></div>
+      <div class="row"><div class="k">Facebook account</div><div class="v" id="account">...</div></div>
+      <div class="row"><div class="k">Facebook tab</div><div class="v" id="tab">...</div></div>
+      <div class="row"><div class="k">Dashboard</div><div class="v" id="server">Checking...</div></div>
+      <div class="row"><div class="k">WhatsApp reply</div><div class="v" id="wa">Checking...</div></div>
+    </div>
+
+    <div class="note info" id="hint" hidden><b>Open Facebook</b>Open facebook.com in this Chrome profile. The account name is picked up automatically.</div>
+    <div class="note bad" id="vpn" hidden>
+      <b>The dashboard cannot be reached</b>
+      If this works with the VPN turned OFF but not with the VPN ON, the VPN is blocking your local network.
+      Open the VPN app and turn on <i>Allow LAN</i> / <i>Local network access</i>, or run <i>Check-VPN.bat</i> from the 3-VPN-FIX folder.
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="check">Check connection</button>
+      <a href="library.html"><button type="button">Open Ads Library</button></a>
+    </div>
+    <div class="card" id="diag"></div>
+
+    <details>
+      <summary>Advanced (normally not needed)</summary>
+      <label for="profileName">Profile name <small>Leave empty to use the Facebook account name automatically.</small></label>
+      <input id="profileName" type="text">
+      <label for="laptopName">Laptop name</label>
+      <input id="laptopName" type="text">
+      <label for="serverUrl">Dashboard server address <small>You can list more than one, separated by a space. They are tried in order.</small></label>
+      <input id="serverUrl" type="text" autocomplete="off">
+      <label for="apiKey">API key</label>
+      <input id="apiKey" type="text" autocomplete="off">
+      <div class="actions">
+        <button id="save">Save</button>
+        <button id="test">Save and test</button>
+      </div>
+      <div id="msg"></div>
+      <label>Reply details <small>For support: what this Chrome profile did last. No message texts.</small></label>
+      <pre id="walog" style="white-space:pre-wrap;font-size:12px;line-height:1.5;margin:6px 0 0;color:inherit"></pre>
+    </details>
+
+    <div class="ver" id="ver"></div>
+    <div class="ver">Marketplace Monitor by Hamid &middot; Support: <a href="https://wa.me/923126293929" target="_blank" rel="noopener">0312-6293929</a></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

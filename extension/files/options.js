@@ -1,0 +1,192 @@
+const FIELDS = ["profileName", "laptopName", "serverUrl", "apiKey"];
+const $ = (id) => document.getElementById(id);
+
+function setMsg(text) {
+  $("msg").textContent = text;
+}
+
+function show(id, html, cls) {
+  const el = $(id);
+  el.innerHTML = "";
+  const wrap = document.createElement("span");
+  wrap.className = "pill " + (cls || "");
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  wrap.appendChild(dot);
+  const txt = document.createElement("span");
+  txt.textContent = html.main;
+  wrap.appendChild(txt);
+  el.appendChild(wrap);
+  if (html.small) {
+    const s = document.createElement("small");
+    s.textContent = html.small;
+    el.appendChild(s);
+  }
+}
+
+function ago(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 90) return s + " s ago";
+  return Math.round(s / 60) + " min ago";
+}
+
+function refreshStatus() {
+  chrome.runtime.sendMessage({ type: "waInfo" }, (w) => {
+    void chrome.runtime.lastError;
+    if (!w) return;
+    const on = w.url && Date.now() - w.okAt < 150000;
+    const failed = w.last && !w.last.ok ? "Last reply not sent: " + w.last.reason + " " + w.last.detail : "";
+    const d = w.dbg || {};
+    const bits = [failed || (w.last ? "Last reply sent " + ago(w.last.at) : "No reply sent yet")];
+    if (d.jobsAt) bits.push("asked for replies " + ago(d.jobsAt) + (d.jobsOk === false ? " (no answer)" : ""));
+    if ($("walog")) $("walog").textContent = (w.log || []).map((e) => new Date(e.at).toLocaleTimeString() + "  " + e.t).join("\n") || "Nothing yet.";
+    if (on) show("wa", { main: "Connected", small: bits.join(" \u00b7 ") }, "ok");
+    else show("wa", { main: "Not found", small: "The WhatsApp program must be on (main or backup laptop)." }, "bad");
+  });
+  chrome.runtime.sendMessage({ type: "info" }, (info) => {
+    void chrome.runtime.lastError;
+    if (!info) return;
+    $("ver").textContent = "Version " + info.version + (info.managed ? "  -  settings supplied by your administrator" : "");
+
+    show("laptop", { main: info.laptop }, "ok");
+
+    if (info.profileSource === "manual") {
+      show("account", { main: info.profile, small: "typed manually" }, "ok");
+      $("hint").hidden = true;
+    } else if (info.profileSource === "auto") {
+      show("account", { main: info.profile, small: "detected automatically" }, "ok");
+      $("hint").hidden = true;
+    } else {
+      show("account", { main: "Not detected yet" }, "wait");
+      $("hint").hidden = false;
+    }
+
+    if (info.fbTabs === null) show("tab", { main: "Unknown" }, "wait");
+    else if (info.fbTabs === 0) show("tab", { main: "No Facebook tab open", small: "Open facebook.com or messenger.com so messages can be seen." }, "bad");
+    else if (info.discarded >= info.fbTabs) show("tab", { main: "Tab is asleep", small: "Chrome put it to sleep (Memory Saver). Open the tab once, and turn Memory Saver off in Chrome settings." }, "bad");
+    else show("tab", { main: info.fbTabs + " tab" + (info.fbTabs > 1 ? "s" : "") + " open" }, "ok");
+
+    const st = info.status || {};
+    const fresh = st.lastOk && Date.now() - st.lastOk < 150000;
+    if (fresh) {
+      show("server", { main: "Connected", small: "Last report " + ago(st.lastOk) + (info.pending ? " - one report is waiting to be sent" : "") }, "ok");
+      $("vpn").hidden = true;
+    } else if (st.lastErr) {
+      show("server", { main: "Not connected", small: st.lastErr }, "bad");
+      $("vpn").hidden = st.lastErrKind !== "network";
+      if (st.lastErrKind === "license") show("server", { main: "License ended", small: st.lastErr }, "bad");
+      if (st.lastErrKind === "config" || !(info.urls || []).length) {
+        show("server", { main: "Wrong extension folder", small: "This is the empty template folder. Remove it and load the folder of this laptop from 2-EACH-LAPTOP (for example Laptop-01), or download it from the dashboard: Settings > Download extensions." }, "bad");
+        $("vpn").hidden = true;
+      }
+    } else {
+      show("server", { main: "Checking..." }, "wait");
+      $("vpn").hidden = true;
+    }
+  });
+}
+
+async function loadFields() {
+  const s = await chrome.storage.local.get(FIELDS);
+  FIELDS.forEach((f) => {
+    $(f).value = s[f] || (f === "profileName" ? "" : DEFAULT_CONFIG[f] || "");
+  });
+}
+
+// Values equal to the defaults (or empty) are not stored, so later changes to config.js still apply.
+async function save() {
+  const toSet = {};
+  const toRemove = [];
+  FIELDS.forEach((f) => {
+    const v = $(f).value.trim();
+    const def = f === "profileName" ? "" : DEFAULT_CONFIG[f];
+    if (!v || v === def) toRemove.push(f);
+    else toSet[f] = v;
+  });
+  // a typed address wins over the one found automatically
+  const before = await chrome.storage.local.get(["serverUrl"]);
+  if ((toSet.serverUrl || "") !== (before.serverUrl || "")) toRemove.push("foundUrl", "lastGoodUrl");
+  if (toRemove.length) await chrome.storage.local.remove(toRemove);
+  if (Object.keys(toSet).length) await chrome.storage.local.set(toSet);
+}
+
+$("save").addEventListener("click", async () => {
+  await save();
+  setMsg("Saved.");
+  refreshStatus();
+});
+
+$("test").addEventListener("click", async () => {
+  await save();
+  setMsg("Testing...");
+  chrome.runtime.sendMessage({ type: "test" }, (res) => {
+    void chrome.runtime.lastError;
+    setMsg(res && res.ok ? "Connected. This profile is registered on the dashboard." : "Failed: " + ((res && res.error) || "no response"));
+    refreshStatus();
+  });
+});
+
+$("check").addEventListener("click", () => {
+  const box = $("diag");
+  box.style.display = "block";
+  box.innerHTML = '<div class="row"><div class="v">Checking...</div></div>';
+  chrome.runtime.sendMessage({ type: "diagnose" }, (list) => {
+    void chrome.runtime.lastError;
+    box.innerHTML = "";
+    if (!list || !list.length) {
+      box.innerHTML = '<div class="row"><div class="v">No server address is set.</div></div>';
+      return;
+    }
+    list.forEach((r) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const k = document.createElement("div");
+      k.className = "k";
+      k.textContent = r.url.replace(/^https?:\/\//, "");
+      const v = document.createElement("div");
+      v.className = "v";
+      let main;
+      let cls;
+      let small = "";
+      if (r.reachable && r.status === 200 && r.found) {
+        main = "Found automatically (" + r.ms + " ms) - the main laptop got a new address, this profile now uses it";
+        cls = "ok";
+      } else if (r.reachable && r.status === 200) {
+        main = "Reachable (" + r.ms + " ms)";
+        cls = "ok";
+      } else if (r.reachable && r.status === 401) {
+        main = "Reachable, but the API key is wrong";
+        cls = "bad";
+      } else if (r.reachable) {
+        main = "Answered with status " + r.status;
+        cls = "wait";
+      } else {
+        main = r.error === "timeout" ? "No answer (timed out)" : "Cannot connect";
+        cls = "bad";
+        small = "Check that the dashboard window is running on the main laptop. If it works with the VPN off, the VPN is blocking the local network.";
+      }
+      v.innerHTML = "";
+      const pill = document.createElement("span");
+      pill.className = "pill " + cls;
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      const t = document.createElement("span");
+      t.textContent = main;
+      pill.appendChild(dot);
+      pill.appendChild(t);
+      v.appendChild(pill);
+      if (small) {
+        const sm = document.createElement("small");
+        sm.textContent = small;
+        v.appendChild(sm);
+      }
+      row.appendChild(k);
+      row.appendChild(v);
+      box.appendChild(row);
+    });
+  });
+});
+
+loadFields();
+refreshStatus();
+setInterval(refreshStatus, 3000);

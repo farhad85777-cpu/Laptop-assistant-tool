@@ -1,0 +1,53 @@
+/* Marketplace Monitor - one calm green look for the Ads Library and the Status page (6.3.0) */
+:root {
+  --bg: #f6f8fa; --card: #ffffff; --ink: #101828; --muted: #667085; --line: #eaecf0; --soft: #f9fafb;
+  --brand: #16a34a; --brand2: #15803d; --navy: #101828; --ok: #067647; --okbg: #ecfdf3; --bad: #b42318; --badbg: #fef3f2;
+  --warn: #b54708; --warnbg: #fffaeb; --chip: #f2f4f7; --chipink: #344054; --info: #344054; --infobg: #f2f4f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1117; --card: #141a22; --ink: #e7ebf0; --muted: #98a2b3; --line: #252d38; --soft: #10161d;
+    --brand: #22c55e; --brand2: #4ade80; --ok: #4ade80; --okbg: #10301d; --bad: #f97066; --badbg: #3a1815;
+    --warn: #fdb022; --warnbg: #3a2a0c; --chip: #1c2530; --chipink: #c8d0da; --info: #d0d5dd; --infobg: #1c2530;
+  }
+}
+body { -webkit-font-smoothing: antialiased; }
+
+/* ---------- Ads Library header: white, like the pop-up ---------- */
+.top { background: var(--card); color: var(--ink); border-bottom: 1px solid var(--line); }
+.top .in { padding-top: 14px; }
+.brand img { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 4px 12px rgba(22, 163, 74, .28); }
+.brand h1 { color: var(--ink); font-size: 18px; }
+.brand small { color: var(--muted); }
+.idchip { background: var(--chip); border: 1px solid var(--line); color: var(--ink); }
+.toplink { color: var(--muted); }
+.toplink:hover { background: var(--chip); color: var(--ink); }
+nav { margin-top: 10px; gap: 2px; }
+nav button { color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 10px 14px; }
+nav button:hover { color: var(--ink); }
+nav button[aria-selected="true"] { background: transparent; color: var(--brand); border-bottom-color: var(--brand); }
+nav .n { background: var(--chip); color: var(--chipink); }
+nav button[aria-selected="true"] .n { background: var(--okbg); color: var(--ok); }
+
+/* ---------- buttons, fields, cards ---------- */
+.btn:hover { border-color: #98a2b3; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 6px 14px rgba(22, 163, 74, .24); }
+.btn.primary:hover { background: var(--brand2); }
+input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(22, 163, 74, .18); }
+:focus-visible { outline: 3px solid rgba(22, 163, 74, .4); outline-offset: 2px; }
+.card { border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.ad .p { color: var(--ok); }
+.toast { background: #101828; }
+.pill[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.th .cov { background: var(--brand); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn.primary, :root:not([data-theme="light"]) .pill[aria-pressed="true"] { color: #052e16; }
+  :root:not([data-theme="light"]) .brand img { box-shadow: none; }
+}
+
+/* ---------- Status page (options.html) ---------- */
+header img { box-shadow: 0 4px 14px rgba(22, 163, 74, .3); }
+button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline-color: rgba(22, 163, 74, .4); }
+a { color: var(--ok); }
+@media (prefers-color-scheme: dark) { button.primary { color: #052e16; } }
