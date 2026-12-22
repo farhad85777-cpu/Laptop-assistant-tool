@@ -195,6 +195,37 @@ $("check").addEventListener("click", () => {
   });
 });
 
+// ---- 6.6.0: smart refresh switch, safety minutes, and how many refreshes there were today ----
+async function loadSmart() {
+  const s = await chrome.storage.local.get(["smartRefresh", "safetyMin", "mmCentral", "mmRefStats"]);
+  const c = s.mmCentral || {};
+  const cs = typeof c.smartRefresh === "boolean";
+  const cm = Number(c.safetyMin) > 0;
+  if (document.activeElement !== $("smart")) $("smart").checked = cs ? c.smartRefresh : s.smartRefresh !== false;
+  if (document.activeElement !== $("safetyMin")) $("safetyMin").value = cm ? Number(c.safetyMin) : Number(s.safetyMin) > 0 ? Number(s.safetyMin) : 20;
+  $("smart").disabled = cs;
+  $("safetyMin").disabled = cm || !$("smart").checked;
+  $("smartnote").textContent = cs || cm ? "Set by the Laptop Assistant for this laptop." : $("smart").checked ? "One quiet refresh per tab in this time, spread over the whole period." : "Smart refresh is off: every tab is refreshed every 5 minutes.";
+  const st = s.mmRefStats && s.mmRefStats.d === new Date().toISOString().slice(0, 10) ? s.mmRefStats : {};
+  const total = (st.sleep || 0) + (st.asleep || 0) + (st.heal || 0) + (st.update || 0);
+  $("refstats").textContent = total
+    ? total + " refresh" + (total === 1 ? "" : "es") + (st.asleep ? " (" + st.asleep + " woke a sleeping tab)" : "") + (st.last ? ", last " + ago(st.last) : "")
+    : "No refresh yet today";
+}
+$("smart").addEventListener("change", async () => {
+  await chrome.storage.local.set({ smartRefresh: $("smart").checked });
+  loadSmart();
+});
+$("safetyMin").addEventListener("change", async () => {
+  let v = Math.round(Number($("safetyMin").value) || 20);
+  v = Math.max(5, Math.min(120, v));
+  $("safetyMin").value = v;
+  await chrome.storage.local.set({ safetyMin: v });
+  loadSmart();
+});
+
 loadFields();
+loadSmart();
 refreshStatus();
 setInterval(refreshStatus, 3000);
+setInterval(loadSmart, 5000);

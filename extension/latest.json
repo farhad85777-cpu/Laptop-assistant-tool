@@ -1,13 +1,13 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.5.0",
-  "built": "2026-12-22T12:48:28Z",
+  "version": "6.6.0",
+  "built": "2026-12-22T16:24:27Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "dd8f306806051be837f904a017603708627a3d763a57308154537c8e59450758",
-      "size": 37419
+      "sha256": "852ad59ca0fe158e75fb1e44dc12c0a4b86ca68b9b287241d858bf07b9222ec5",
+      "size": 42289
     },
     {
       "path": "content.js",
@@ -21,8 +21,8 @@
     },
     {
       "path": "heal.js",
-      "sha256": "1d3f7f527b92460264d3e617b5429a9a57b9a087260ff3e80c424c5858553cbc",
-      "size": 3618
+      "sha256": "c1858b9a60247ec89c3a03f26d80b112b295504620cd001c3dc4ca12955256d8",
+      "size": 3881
     },
     {
       "path": "healpage.js",
@@ -81,18 +81,18 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "6772ec02416a40a6830febd673c0a51badef53d8b61deeaf0fc56bc7161c6ea8",
+      "sha256": "3d43fc1c1fe029710041c62d5a84d4a2db98de8312fefd775e60ffdc65b28238",
       "size": 1431
     },
     {
       "path": "options.html",
-      "sha256": "fa2d419aeb2292317a8095596f47709c7ebbffa134838122648eae99bc259245",
-      "size": 7298
+      "sha256": "16042bfecc42cc7cbc2122dc3781ee8c51fbca21ca3d846d076822f7d1dff6f4",
+      "size": 8343
     },
     {
       "path": "options.js",
-      "sha256": "f9d8a2e1a474ba84c90f81798e9aff6131b6bf08bf22a1ce093ec38c0246c087",
-      "size": 8045
+      "sha256": "ec977bf6c868939f4c9256a5db756b9a44016a357c2e4a2c2cab97685154edae",
+      "size": 9853
     },
     {
       "path": "popup.css",
@@ -116,8 +116,8 @@
     },
     {
       "path": "rq.js",
-      "sha256": "8f9a3ed7f01aad9218b537dd91e805a8e5509536cfac2fad5c907171975c237e",
-      "size": 10842
+      "sha256": "5a0a8a4e367f65c536a551b96537a956aaff72de85190501bd7a5c2f9b28ed26",
+      "size": 16677
     },
     {
       "path": "theme.css",
@@ -149,5 +149,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "Refresh queue: one tab at a time, every 5 minutes, turns from the Assistant, slows down when pages are slow"
+  "note": "Smart refresh: Facebook tabs are no longer reloaded every 5 minutes. A tab is refreshed only when it falls asleep, plus one safety refresh every 20 minutes per tab, spread over all laptops"
 }

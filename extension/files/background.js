@@ -324,6 +324,7 @@ async function beat() {
     fbTabs = tabs.length;
     discarded = tabs.filter((t) => t.discarded).length;
     for (const t of tabs) await onTabTitle(t);
+    rqCentralPoll(false).catch(() => {}); // the Laptop Assistant may switch smart refresh on/off for the whole laptop (at most every 10 minutes)
     await serial(() => refreshSleeping(tabs)); // same queue as the title watcher (no lost updates)
     rqKick(); // a job that was left waiting (no turn, a restart) is taken up again
     // a number stays on a tab and no tab shows a chat list: look into Messenger now and then (at most every 20 minutes)
@@ -801,7 +802,8 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 // Never the tab you are looking at, never while creating or editing a listing or on the Selling page, never a tab
 // that holds typed text or was used in the last 10 minutes (6.4.4) - rq.js looks at the tab again right before it is reloaded.
 async function refreshSleeping(tabs) {
-  const cycle = await rqCycleMs();
+  const sm = await rqSettings();
+  const cycle = await rqCycleMs(sm);
   const st = await tabState();
   await rqEnsure();
   const now = Date.now();
@@ -813,7 +815,20 @@ async function refreshSleeping(tabs) {
     } catch (e) {
       /* older Chrome */
     }
-    if (t.status !== "complete" || mmIsAdUrl(t.url, true)) continue;
+    if (mmIsAdUrl(t.url, true)) continue; // an ad is made or changed (or the Selling page): never touched
+    // Smart refresh: Chrome has unloaded the tab (it is not running at all): wake it, but not again and again
+    if (sm.smart && t.discarded) {
+      if (!isFbUrl(t.url) || waBusy.size || rqHas(t.id)) continue;
+      // (a tab that is only seen here is not stored unless it is woken: when somebody opens it later it starts its own cycle)
+      const old = st[t.id];
+      const r = old || { count: 0, at: now, seenAt: now, sAt: now, reloadAt: now - cycle + RQ_SMART_FIRST_MS };
+      if (await smartWake(t, r, now)) {
+        st[t.id] = r;
+        changed = true;
+      }
+      continue;
+    }
+    if (t.status !== "complete") continue;
     let focused = false;
     try {
       const w = await chrome.windows.get(t.windowId);
@@ -823,7 +838,20 @@ async function refreshSleeping(tabs) {
     }
     if ((focused && t.active) || waBusy.size) continue; // nothing is reloaded while a reply is going out
     let rec = st[t.id];
-    if (!rec) {
+    if (sm.smart) {
+      // A tab seen for the first time (Chrome started, or this extension was updated; the title watcher has usually made its record a
+      // moment earlier): its first safety refresh is somewhere inside the cycle, by this laptop's number and this profile, so that
+      // nothing refreshes together. No early refresh after 90 seconds or 5 minutes any more.
+      if (!rec) rec = st[t.id] = { count: titleCount(t.title), at: now };
+      if (!rec.sAt) {
+        if (first === null) first = RQ_SMART_FIRST_MS + (await rqPhase()) * Math.max(0, cycle - RQ_SMART_FIRST_MS);
+        const virt = now - cycle + first;
+        rec.sAt = now;
+        rec.reloadAt = virt;
+        rec.at = Math.min(rec.at || now, virt);
+        changed = true;
+      }
+    } else if (!rec) {
       // a tab seen for the first time: its first refresh comes after 90 seconds plus this laptop's share (laptop 01 = 0 s ... laptop 25 = 264 s),
       // so the laptops of the office do not all refresh in the same minute
       if (first === null) first = RQ_FIRST_MS + (await rqFirstOffsetMs());
@@ -833,6 +861,8 @@ async function refreshSleeping(tabs) {
       changed = true;
     }
     if (rqHas(t.id)) continue; // already waiting for its turn
+    if (sm.smart && smartPingable(t.url) && (await smartLook(t, rec, now))) changed = true; // asleep? (a local question to the page, no internet)
+    if (rqHas(t.id)) continue;
     const last = Math.max(rec.at || 0, rec.reloadAt || 0);
     if (now - last >= cycle) {
       // looked at again now: the tab may have become an ad page, may hold typed text or may just have been used (and once more right before the reload)
@@ -841,6 +871,63 @@ async function refreshSleeping(tabs) {
     }
   }
   if (changed) await saveTabState(st);
+}
+
+// ---------- smart refresh (6.6.0): is this tab asleep? ----------
+// Chrome can freeze a hidden tab (its page stops running: no answer to the extension, no new messages) or unload it.
+// Once a minute every Facebook tab that nobody is looking at is asked "are you there?" - a local message inside Chrome,
+// no internet. A tab that does not answer 3 times in a row over 3 minutes is asleep and is refreshed (through the one queue).
+// After waking a tab it is left alone for 10 minutes; while it stays dead the pause doubles (10, 20, 40, 60 minutes).
+// only pages that get the helper script can answer (not m.facebook.com): for the others "no answer" would not mean "asleep"
+function smartPingable(u) {
+  return /^https:\/\/(www\.|web\.)?facebook\.com\//.test(String(u || "")) || /^https:\/\/www\.messenger\.com\//.test(String(u || ""));
+}
+function smartCool(rec) {
+  return Math.min(SMART_COOL_MAX_MS, SMART_COOL_MS * Math.pow(2, Math.min(3, rec.asleepN || 0)));
+}
+async function smartLook(t, rec, now) {
+  const u = await mmTabUse(t.id);
+  if (u.known) {
+    const was = rec.deadN || rec.deadSince;
+    rec.deadN = 0;
+    rec.deadSince = 0;
+    rec.okAt = now;
+    rec.draft = !!u.draft; // remembered: a page that falls asleep while somebody is writing a reply is not reloaded over it
+    rec.draftAt = now;
+    // alive for a long time after the last wake-up: the pauses start from 10 minutes again
+    if (rec.asleepN && now - (rec.asleepAt || 0) > 30 * 60 * 1000) rec.asleepN = 0;
+    return !!was;
+  }
+  if (t.status !== "complete") return false;
+  rec.deadN = (rec.deadN || 0) + 1;
+  if (!rec.deadSince) rec.deadSince = now;
+  if (rec.deadN < SMART_DEAD_N || now - rec.deadSince < SMART_DEAD_MS) return true;
+  return await smartWake(t, rec, now);
+}
+// Puts a sleeping tab into the queue, unless it was woken (or refreshed) a moment ago.
+async function smartWake(t, rec, now) {
+  // the last time the page answered it held typed text (a half written reply): a frozen page cannot be asked again, so it is left alone
+  // (for 2 hours at most; a page that answers again with no typed text is refreshed normally)
+  if (rec.draft && now - (rec.draftAt || 0) < 2 * 3600 * 1000 && !t.discarded) return false;
+  const cool = smartCool(rec);
+  if (now - (rec.asleepAt || 0) < cool || now - (rec.rAt || 0) < SMART_COOL_MS) return false; // rAt = when this extension really reloaded it last
+  // Chrome gives an unloaded tab a new number every time, so the pause above cannot follow it: a profile whose tabs keep falling asleep is
+  // woken at most 6 times in 30 minutes in all
+  let wakes = [];
+  try {
+    wakes = ((await chrome.storage.local.get("mmWakes")).mmWakes || []).filter((x) => now - x < SMART_WAKES_MS);
+  } catch (e) {
+    wakes = [];
+  }
+  if (wakes.length >= SMART_WAKES_MAX) return false;
+  wakes.push(now);
+  chrome.storage.local.set({ mmWakes: wakes }).catch(() => {});
+  rec.asleepAt = now;
+  rec.asleepN = (rec.asleepN || 0) + 1;
+  rec.deadN = 0;
+  rec.deadSince = 0;
+  await rqEnqueue(t.id, "asleep", { dead: true });
+  return true;
 }
 
 // ---------- heartbeat alarm ----------

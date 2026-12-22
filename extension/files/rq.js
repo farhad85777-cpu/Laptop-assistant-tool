@@ -10,6 +10,15 @@
 //    and comes back when pages load quickly again. The Assistant can say "slow" for the whole laptop too.
 // Before every reload the tab is looked at again (mmTabSafeToReload in guard.js): never an ad page, never typed text,
 // never a tab somebody is looking at or used a moment ago.
+//
+// 6.6.0 SMART REFRESH (on by default; switch on the status page or by the Laptop Assistant; off = exactly the 5-minute behaviour above):
+//  - a tab is NOT reloaded just because 5 minutes passed. It is asked every minute "are you there?" (a local message inside Chrome:
+//    no internet is used). A tab that stays silent for 3 minutes (frozen / put to sleep by Chrome) or that Chrome has unloaded is
+//    refreshed once, then left alone for 10 minutes (the pause doubles up to 60 minutes while it stays dead).
+//  - one safety refresh every 20 minutes per tab (the owner's number; setting 5-120), for a page that looks alive but whose live connection
+//    to Facebook died (VPN drop, sleep). It is spread over the whole 20 minutes by laptop number and profile, so the office never
+//    refreshes in the same minute; slow pages stretch it to 40 and 60 minutes.
+//  - everything still goes through this queue: one tab at a time, turns from the Laptop Assistant, safety look right before the reload.
 const RQ_HELPER = "http://127.0.0.1:3791";
 const RQ_CYCLE_MS = 5 * 60 * 1000; // one refresh of the same tab every 5 minutes
 const RQ_FIRST_MS = 90 * 1000; // a tab that has just been seen is refreshed for the first time after this (plus the laptop's own share)
@@ -19,6 +28,19 @@ const RQ_TURN_MAX_MS = 4 * 60 * 1000; // the longest one job waits for its turn 
 const RQ_SLOW_MS = 20 * 1000; // pages slower than this on average = slow
 const RQ_FORGET_MS = 30 * 60 * 1000; // the slow-down is forgotten when nothing was refreshed for this long
 const RQ_STALE_MS = 30 * 60 * 1000; // a job that waited this long is dropped (the next look puts it back if it is still due)
+// ---- smart refresh (6.6.0) ----
+const RQ_SAFETY_DEFAULT_MIN = 20; // safety refresh every 20 minutes
+const RQ_SAFETY_LOW_MIN = 5;
+const RQ_SAFETY_HIGH_MIN = 120;
+const RQ_SAFETY_CAP_MS = 60 * 60 * 1000; // never stretched beyond one hour by slow pages
+const RQ_SMART_FIRST_MS = 2 * 60 * 1000; // the earliest first safety refresh of a tab that has just been seen
+const SMART_DEAD_N = 3; // a tab that did not answer 3 looks in a row ...
+const SMART_DEAD_MS = 3 * 60 * 1000; // ... over at least 3 minutes is asleep
+const SMART_COOL_MS = 10 * 60 * 1000; // after waking a tab it is left alone for this long (doubles while it stays dead, up to 60 minutes)
+const SMART_COOL_MAX_MS = 60 * 60 * 1000;
+const SMART_WAKES_MAX = 6; // all wake-ups of one Chrome profile: at most 6 in 30 minutes (a tab that Chrome unloads gets a new number each time)
+const SMART_WAKES_MS = 30 * 60 * 1000;
+const RQ_CENTRAL_EVERY_MS = 10 * 60 * 1000; // the Laptop Assistant is asked for the settings at most this often
 
 let rqList = null; // [{ id, src, selling, dead, at, nb }] the jobs, in order
 let rqRunning = false;
@@ -119,10 +141,88 @@ async function rqPaceSample(ms, ok, slowFlag) {
     /* optional */
   }
 }
-// Time between two refreshes of the same tab right now (5 minutes, longer when pages load slowly).
-async function rqCycleMs() {
+// ---------- settings: smart refresh on/off and the safety minutes ----------
+// Order: set by the Laptop Assistant (mmCentral) > set on this profile's status page > default (smart refresh on, 20 minutes).
+async function rqSettings() {
+  let s = {};
+  try {
+    s = await chrome.storage.local.get(["smartRefresh", "safetyMin", "mmCentral"]);
+  } catch (e) {
+    s = {};
+  }
+  const c = s.mmCentral || {};
+  const smart = typeof c.smartRefresh === "boolean" ? c.smartRefresh : s.smartRefresh !== false;
+  let min = Number(c.safetyMin) > 0 ? Number(c.safetyMin) : Number(s.safetyMin) > 0 ? Number(s.safetyMin) : RQ_SAFETY_DEFAULT_MIN;
+  min = Math.max(RQ_SAFETY_LOW_MIN, Math.min(RQ_SAFETY_HIGH_MIN, Math.round(min)));
+  return { smart: smart, safetyMin: min, central: typeof c.smartRefresh === "boolean" || Number(c.safetyMin) > 0 };
+}
+
+let rqCentralAt = 0;
+// The Laptop Assistant may say "smart refresh on/off" and "safety minutes" for the whole laptop (GET /ext/settings).
+// Optional: an Assistant without it (404), a stopped Assistant or a slow answer changes nothing.
+async function rqCentralPoll(force) {
+  const now = Date.now();
+  if (!force && now - rqCentralAt < RQ_CENTRAL_EVERY_MS) return;
+  rqCentralAt = now;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 1500);
+  try {
+    const r = await fetch(RQ_HELPER + "/ext/settings", { cache: "no-store", signal: ctl.signal });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || j.ok !== true) return;
+    const c = {};
+    if (typeof j.smartRefresh === "boolean") c.smartRefresh = j.smartRefresh;
+    const m = Number(j.safetyRefreshMin);
+    if (m > 0) c.safetyMin = Math.max(RQ_SAFETY_LOW_MIN, Math.min(RQ_SAFETY_HIGH_MIN, Math.round(m)));
+    if (Object.keys(c).length) await chrome.storage.local.set({ mmCentral: Object.assign(c, { at: now }) });
+    else await chrome.storage.local.remove("mmCentral"); // the Assistant leaves it to the profile again
+  } catch (e) {
+    /* no Assistant: nothing changes */
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Time between two refreshes of the same tab right now.
+// Smart: the safety refresh (20 minutes; 40 / 60 when pages load slowly, never more than an hour). Not smart: 5 minutes (longer when slow).
+async function rqCycleMs(sm) {
   const p = await rqPaceGet();
+  sm = sm || (await rqSettings());
+  if (sm.smart) return Math.min(RQ_SAFETY_CAP_MS, Math.max(sm.safetyMin * 60000, 1) * p.mult);
   return RQ_CYCLE_MS * p.mult;
+}
+
+// Where this profile sits inside the cycle, 0 (start) to 1: from the laptop's name and this profile's own number (a fixed "random" place),
+// so 25 laptops x 25 profiles are spread evenly over the whole safety period instead of refreshing together.
+async function rqPhase() {
+  try {
+    const c = await getConfig();
+    let h = 2166136261; // FNV-1a
+    const key = String(c.laptopName || "") + "|" + String(c.installId || "");
+    for (let i = 0; i < key.length; i++) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return (h >>> 0) / 4294967296;
+  } catch (e) {
+    return 0;
+  }
+}
+
+// Counts the refreshes of today by kind (shown on the status page, so the owner can see how few there are).
+async function rqCount(src) {
+  try {
+    const d = new Date().toISOString().slice(0, 10);
+    const s = await chrome.storage.local.get(["mmRefStats"]);
+    let st = s.mmRefStats && s.mmRefStats.d === d ? s.mmRefStats : { d: d };
+    st[src] = (st[src] || 0) + 1;
+    st.last = Date.now();
+    st.lastSrc = src;
+    await chrome.storage.local.set({ mmRefStats: st });
+  } catch (e) {
+    /* optional */
+  }
 }
 
 // This laptop's share of the first refresh: laptop 01 = 0 s, laptop 02 = 11 s, ... laptop 25 = 264 s, plus up to 10 s of its own per profile.
@@ -200,6 +300,8 @@ async function rqNoteReload(tabId) {
       const st = await tabState();
       const rec = st[tabId] || { count: 0, at: Date.now(), seenAt: Date.now() };
       rec.reloadAt = Date.now();
+      rec.sAt = rec.sAt || rec.reloadAt; // smart refresh has seen this tab
+      rec.rAt = rec.reloadAt; // real reload (reloadAt can be a virtual time for a tab seen for the first time)
       st[tabId] = rec;
       await saveTabState(st);
     });
@@ -245,10 +347,12 @@ async function rqRun() {
         try {
           const t = await chrome.tabs.get(job.id).catch(() => null);
           // looked at again right now: the list may be minutes old
-          if (t && !t.discarded && !(typeof waBusy !== "undefined" && waBusy.size) && (await mmTabSafeToReload(job.id, job.selling, job.dead))) {
+          // a tab that Chrome has unloaded is woken up only by smart refresh ("asleep"); every other job leaves it alone (it loads fresh when opened)
+          if (t && (!t.discarded || job.src === "asleep") && !(typeof waBusy !== "undefined" && waBusy.size) && (await mmTabSafeToReload(job.id, job.selling, job.dead))) {
             rqCurrent = job.id;
             await chrome.tabs.reload(job.id);
             did = true;
+            rqCount(job.src);
             res = await rqWaitLoaded(job.id);
             rqLastAt = Date.now(); // own pauses count from the moment the page has loaded
           }

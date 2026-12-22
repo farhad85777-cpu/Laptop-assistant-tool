@@ -14,6 +14,9 @@ let healLast = 0;
 
 async function healTick() {
   if (healBusy || Date.now() - healLast < HEAL_EVERY_MS - 5000) return;
+  // 6.6.0: with smart refresh on, the once-a-minute look in background.js (smartLook) finds sleeping and dead pages sooner
+  // (3 minutes) and wakes each one with a longer and longer pause: one way of doing it, not two
+  if ((await rqSettings()).smart) return;
   healBusy = true;
   healLast = Date.now();
   try {
