@@ -31,6 +31,21 @@
     return m ? m[1] : "";
   };
 
+  // the listing of this customer is named in this text ("Hamid \u00b7 26 kva generator asap")
+  function sameItem(job, text) {
+    const want = squash(job.item);
+    return want.length > 3 && squash(text).includes(want);
+  }
+  // 6.9.1: the address says it is this chat, but the title names somebody else entirely (no word in common) and the customer's message is not in it: not this chat
+  function otherPerson(job, list) {
+    const title = nameOf(list);
+    if (!title || !job.name) return false;
+    const words = (t) => low(t).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1);
+    const mine = words(job.name);
+    if (!mine.length || !words(title).length || words(title).some((w) => mine.includes(w))) return false;
+    const said = squash(job.customerText);
+    return !(said && squash(list.innerText).includes(said));
+  }
   function findChat(job, direct) {
     const boxes = composers();
     const named = [];
@@ -39,7 +54,18 @@
       const list = listOf(c);
       if (list && job.name && (low(nameOf(list)) === low(job.name) || (want && squash(nameOf(list)) === want))) named.push({ composer: c, list: list });
     });
-    if (named.length) return named.find((x) => x.composer.closest('[role="main"]')) || named[0];
+    if (named.length) {
+      const c = named.find((x) => x.composer.closest('[role="main"]')) || named[0];
+      const here = threadId(location.href);
+      const inMain = !!c.composer.closest('[role="main"]');
+      if (!inMain || !here || here === threadId(job.url)) return c;
+      // 6.9.1: the name fits but this is not the customer's own address (or none is known). With two customers of this name in the list the name alone proves nothing:
+      // it is taken only when no address is known and the listing in the title is the customer's listing. Never a guess.
+      const ids = new Set(rowsNamed(job.name).map((a) => threadId(a.getAttribute("href"))));
+      if (ids.size < 2) return c;
+      if (!threadId(job.url) && sameItem(job, c.list.getAttribute("aria-label"))) return c;
+      return null;
+    }
     // 6.8.0: the exact conversation address is proof enough, also when the name on the page is written differently (or no name is known):
     // Facebook puts the conversation's own number in the address of the page when that chat is open in the main part of the screen
     const tid = threadId(job.url);
@@ -47,7 +73,7 @@
       const main = boxes.filter((c) => c.closest('[role="main"]'));
       if (main.length === 1) {
         const list = listOf(main[0]) || main[0].closest('[role="main"]');
-        if (list) return { composer: main[0], list: list };
+        if (list && !otherPerson(job, list)) return { composer: main[0], list: list };
       }
     }
     return null;
@@ -65,24 +91,137 @@
     if (!id) return [];
     return Array.from(document.querySelectorAll('a[href*="/t/"]')).filter((a) => threadId(a.getAttribute("href")) === id);
   }
-  // the "Marketplace" folder of Messenger: a button, a tab or an icon with only a label. Never a link that leaves Messenger (the Marketplace icon of the top bar).
-  function marketplaceButton() {
-    const els = Array.from(document.querySelectorAll('a, [role="button"], [role="tab"], [role="link"], [role="row"], [role="menuitem"], [role="option"], [role="radio"], [role="listitem"]'));
-    return (
-      els.find((e) => {
-        if (!visible(e) || e.closest('[role="banner"]')) return false;
+  // 6.9.1: the "Marketplace" folder of Messenger. On the real page it is a ROW at the top of the chat list (the word Marketplace, a small shop picture and the time),
+  // and the real link is INSIDE that row. 6.9.0 found the row (the outer box) and clicked the box, which does nothing: the click must go to the link inside.
+  // So: all things on the LEFT side of the page that are called "Marketplace" are collected, the real link / button is preferred to a box around it,
+  // and the click is a whole press (pointer down, up, click) at the middle of the thing, like a hand does it.
+  const CLICKABLE = 'a, button, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="radio"], [role="row"], [role="listitem"], [role="gridcell"]';
+  const INNER = 'a[href], [role="link"], [role="button"], [role="tab"], button';
+  const leftSide = (e) => {
+    const r = e.getBoundingClientRect();
+    const vw = window.innerWidth || 1200;
+    return r.width > 0 && r.height > 0 && r.left + r.width / 2 < Math.min(480, vw * 0.4);
+  };
+  const rankOf = (e) => {
+    const role = e.getAttribute("role") || "";
+    if (e.tagName === "A" && e.getAttribute("href")) return 0;
+    if (role === "link") return 1;
+    if (e.tagName === "BUTTON" || /^(button|tab|menuitem|option|radio)$/.test(role)) return 2;
+    return 3; // a box around the real thing (row, list item, cell)
+  };
+  const isMarketplaceWord = (e) => {
+    const lab = clean(e.getAttribute("aria-label") || "");
+    const txt = String(e.innerText || "");
+    if (txt.length > 80) return false; // a big box with many things in it
+    const head = clean(txt.split("\n")[0]).split(/\s*[\u00b7\u2022]\s*/)[0];
+    return /^marketplace$/i.test(lab) || /^marketplace$/i.test(head);
+  };
+  // every Marketplace folder candidate, the best first
+  function marketplaceCands() {
+    let all = [];
+    try {
+      all = Array.from(document.querySelectorAll(CLICKABLE)).filter((e) => {
+        if (!visible(e) || e.closest('[role="banner"]') || !leftSide(e)) return false;
         const href = e.getAttribute("href") || "";
-        if (href && !/\/messages\//.test(href)) return false; // a link to the Marketplace itself leaves Messenger
-        const lab = clean(e.getAttribute("aria-label") || "");
-        const first = clean(String(e.innerText || "").split("\n")[0]);
-        return /^marketplace$/i.test(lab) || /^marketplace$/i.test(first);
-      }) || null
-    );
+        if (href) {
+          try {
+            const u = new URL(href, location.href);
+            if (u.origin !== location.origin || /\/marketplace\/(item|category|you|create|search)/i.test(u.pathname)) return false; // a listing or the Marketplace itself: leaves Messenger
+          } catch (e2) {
+            return false;
+          }
+        }
+        return isMarketplaceWord(e);
+      });
+    } catch (e) {
+      return [];
+    }
+    // a box that holds a better candidate is dropped (the link inside it is the thing to press)
+    const keep = all.filter((c) => !all.some((o) => o !== c && c.contains(o) && rankOf(o) <= rankOf(c)));
+    return keep.sort((x, y) => rankOf(x) - rankOf(y));
   }
-  function openMarketplaceFolder() {
-    const el = marketplaceButton();
-    if (el) el.click();
-    return !!el;
+  const marketplaceButton = () => marketplaceCands()[0] || null;
+  // what is really pressed: the link / button inside a box
+  function pressTarget(el) {
+    if (!el) return null;
+    if (rankOf(el) < 3) return el;
+    const inner = Array.from(el.querySelectorAll(INNER)).find((x) => visible(x));
+    return inner || el;
+  }
+  // a whole press at the middle of the thing: pointer down, up, click. Never both this and a plain click (that would press twice).
+  function press(el) {
+    if (!el) return false;
+    try {
+      try {
+        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } catch (e) {
+        /* fine */
+      }
+      const r = el.getBoundingClientRect();
+      const x = Math.round(r.left + r.width / 2);
+      const y = Math.round(r.top + r.height / 2);
+      const top = document.elementFromPoint(x, y);
+      const tgt = top && (top === el || el.contains(top)) ? top : el; // the thing under the finger, when it belongs to this link
+      const base = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons: 1, detail: 1 };
+      const ptr = Object.assign({ pointerId: 1, pointerType: "mouse", isPrimary: true }, base);
+      const fire = (type, ev, init) => tgt.dispatchEvent(new ev(type, Object.assign({}, init)));
+      fire("pointerover", PointerEvent, Object.assign({}, ptr, { buttons: 0 }));
+      fire("mouseover", MouseEvent, Object.assign({}, base, { buttons: 0 }));
+      fire("pointerdown", PointerEvent, ptr);
+      fire("mousedown", MouseEvent, base);
+      try {
+        el.focus({ preventScroll: true });
+      } catch (e) {
+        /* fine */
+      }
+      fire("pointerup", PointerEvent, Object.assign({}, ptr, { buttons: 0 }));
+      fire("mouseup", MouseEvent, Object.assign({}, base, { buttons: 0 }));
+      fire("click", MouseEvent, Object.assign({}, base, { buttons: 0 }));
+      return true;
+    } catch (e) {
+      try {
+        el.click();
+        return true;
+      } catch (e2) {
+        return false;
+      }
+    }
+  }
+  // short, harmless description of an element (no names, no texts): tag, role, where its link goes
+  function describe(el) {
+    if (!el) return "none";
+    const h = String(el.getAttribute("href") || "").replace(/^https?:\/\/[^/]+/, "");
+    const role = el.getAttribute("role");
+    return el.tagName.toLowerCase() + (role ? "[" + role + "]" : "") + (h ? "@" + h.slice(0, 26) : "");
+  }
+  // the list of rows on screen as one short fingerprint: it changes when another list (the Marketplace folder) is shown
+  const rowSig = () =>
+    location.pathname.slice(0, 40) + "#" + Array.from(document.querySelectorAll('a[href*="/t/"]')).slice(0, 14).map((a) => (a.getAttribute("href") || "").slice(0, 40)).join(",");
+  // where the Marketplace folder itself leads (a full address), when it is a link
+  function folderHref() {
+    const el = marketplaceCands().map(pressTarget).find((x) => x && x.getAttribute && x.getAttribute("href"));
+    if (!el) return "";
+    try {
+      const u = new URL(el.getAttribute("href"), location.href);
+      return u.origin === location.origin && u.href !== location.href ? u.href : "";
+    } catch (e) {
+      return "";
+    }
+  }
+  // nudge the chat list down, so that a customer further down is drawn (the list loads more when it is scrolled)
+  function scrollList() {
+    try {
+      const a = document.querySelector('a[href*="/t/"]');
+      for (let el = a && a.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
+          el.scrollTop += Math.max(200, Math.round(el.clientHeight * 0.8));
+          return true;
+        }
+      }
+    } catch (e) {
+      /* fine */
+    }
+    return false;
   }
   // "This page isn't available" and the like. Only counted when no chat box is on the page at all.
   const NOTFOUND = /this (page|content) isn.t available|link you followed may be broken|page not found|content not found|content isn.t available/i;
@@ -91,16 +230,17 @@
     const main = document.querySelector('[role="main"]') || document.body;
     return NOTFOUND.test(clean(document.title) + " " + clean((main && main.innerText) || "").slice(0, 600));
   }
-  // what the page looked like: shown on the status page, so that a chat that cannot be opened can be understood
+  // what the page looked like: shown on the status page, so that a chat that cannot be opened can be understood. No names, no message texts.
   function look() {
     try {
-      const nav = Array.from(document.querySelectorAll('a[aria-label], [role="tab"][aria-label], [role="button"][aria-label]'))
-        .filter(visible)
-        .map((e) => clean(e.getAttribute("aria-label")).slice(0, 16))
+      const rail = Array.from(document.querySelectorAll('a, button, [role="button"], [role="tab"], [role="link"]'))
+        .filter((e) => visible(e) && !e.closest('[role="banner"]') && leftSide(e) && !/\/t\//.test(e.getAttribute("href") || ""))
+        .map((e) => clean(e.getAttribute("aria-label") || String(e.innerText || "").split("\n")[0]).slice(0, 12))
         .filter(Boolean);
       return (
-        "path=" + location.pathname.slice(0, 36) + " boxes=" + composers().length + " rows=" + document.querySelectorAll('a[href*="/t/"]').length +
-        " nf=" + (notFound() ? 1 : 0) + " mk=" + (marketplaceButton() ? 1 : 0) + " lists=" + document.querySelectorAll('[aria-label^="Messages in conversation"]').length + " main=" + (document.querySelector('[role="main"]') ? 1 : 0) + " nav=" + Array.from(new Set(nav)).slice(0, 7).join("|")
+        "path=" + location.pathname.slice(0, 40) + " boxes=" + composers().length + " rows=" + document.querySelectorAll('a[href*="/t/"]').length +
+        " nf=" + (notFound() ? 1 : 0) + " mk=" + describe(marketplaceButton()) + " lists=" + document.querySelectorAll('[aria-label^="Messages in conversation"]').length +
+        " main=" + (document.querySelector('[role="main"]') ? 1 : 0) + " left=" + Array.from(new Set(rail)).slice(0, 10).join("|")
       );
     } catch (e) {
       return "";
@@ -197,14 +337,21 @@
   // 6.8.0: a page that says "not available" is given up at once (the next address is tried). The messages are in the MARKETPLACE folder of Messenger, so
   // that folder is opened first, the moment Messenger shows; the customer is then picked from it by the conversation's own number, or else by name.
   // The normal search of Messenger is never used.
+  // 6.9.1: the folder is a row of the chat list: the link INSIDE it is pressed (a whole press, see press()). When the list does not change after a press, the next way is
+  // tried (another press, a plain click); after three tries the folder's own address is handed back ("folder"), so that the program opens it as a page. Every try is noted in "trail".
   async function openChat(job, direct, ms) {
     const start = Date.now();
     let chat = null;
     let clicked = 0;
     let gone = 0;
-    let folderAt = 0; // when the Marketplace folder was opened
+    let tries = 0; // presses on the folder
+    let sigBefore = ""; // the list before the last press
+    let lastEl = null; // the thing pressed last
+    let opened = 0; // when the folder showed its own list
     let gap = 1500; // a click on a row needs time to open the chat; the folder shows its list sooner
+    const trail = [];
     const tid = threadId(job.url);
+    const fail = (reason) => ({ reason: reason, detail: "trail=" + (trail.join(",") || "-") + " " + look(), folder: folderHref() });
     while (Date.now() - start < ms) {
       if (/\/(checkpoint|login|recover)/i.test(location.pathname) || document.querySelector('input[name="pass"]')) return { reason: "login" };
       chat = findChat(job, direct);
@@ -212,34 +359,63 @@
       if (Date.now() - start > 2500) {
         if (notFound()) {
           gone = gone || Date.now();
-          if (Date.now() - gone > 1500) return { reason: "notfound", detail: look() };
+          if (Date.now() - gone > 1500) return fail("notfound");
         } else gone = 0;
       }
       if ((job.name || tid) && Date.now() - start > (direct ? 6000 : 1000) && Date.now() - clicked > gap) {
-        const folder = marketplaceButton();
         const byId = rowsById(tid);
+        const cands = marketplaceCands();
+        // the folder is open when the list changed and the Marketplace row that was pressed is gone (a list that only loaded more rows keeps it)
+        if (sigBefore && !opened && ((rowSig() !== sigBefore && lastEl && (!document.contains(lastEl) || !visible(lastEl))) || !cands.length)) {
+          opened = Date.now(); // the list changed after the press: the folder is open
+          trail.push("open@" + tries);
+        }
         if (byId.length) {
-          byId[0].click(); // the conversation's own number: exact
+          press(byId[0]); // the conversation's own number: exact
+          trail.push("id");
           gap = 5000;
-        } else if (folder && (!folderAt || Date.now() - folderAt > 6000)) {
-          folder.click(); // Marketplace first (again after a while, when the list did not show the customer)
-          folderAt = Date.now();
-          gap = 1800;
+        } else if (cands.length && !opened) {
+          // the folder is not open yet: press it (again, in another way, when the list did not change)
+          const el = cands[0];
+          const target = pressTarget(el);
+          lastEl = el;
+          sigBefore = rowSig();
+          tries++;
+          let how = "press";
+          if (tries % 3 === 2) {
+            how = "box";
+            press(el); // the box around it
+          } else if (tries % 3 === 0) {
+            how = "click";
+            try {
+              target.click();
+            } catch (e) {
+              /* fine */
+            }
+          } else press(target);
+          trail.push(how + ":" + describe(target));
+          if (tries >= 3 && folderHref()) return fail("nochat"); // pressing does not help: the program opens the folder's address itself
+          gap = 2500;
         } else {
           // by name, in the list that is on screen (after the folder was opened, or when this Messenger has no such folder to open)
-          const rows = job.name && (folderAt || !folder) ? rowsNamed(job.name) : [];
-          const ids = new Set(rows.map((a) => threadId(a.getAttribute("href"))));
-          if (ids.size > 1) return { reason: "samename" };
+          let rows = job.name && (opened || !cands.length) ? rowsNamed(job.name) : [];
+          const idsOf = (r) => new Set(r.map((a) => threadId(a.getAttribute("href"))));
+          if (idsOf(rows).size > 1) rows = rows.filter((a) => sameItem(job, String(a.innerText || "").split("\n")[0])); // two customers of this name: the one who asked about this listing
+          if (idsOf(rows).size > 1 || (!rows.length && idsOf(rowsNamed(job.name)).size > 1 && (opened || !cands.length))) return { reason: "samename" };
           if (rows[0]) {
-            rows[0].click();
+            press(rows[0]);
+            trail.push("name");
             gap = 5000;
-          } else gap = 1500;
+          } else {
+            if (opened && Date.now() - opened > 3000 && scrollList()) trail.push("scroll");
+            gap = 1500;
+          }
         }
         clicked = Date.now();
       }
       await sleep(500);
     }
-    return chat ? { chat: chat } : { reason: "nochat", detail: look() };
+    return chat ? { chat: chat } : fail("nochat");
   }
 
   // Title and price of the listing on top of this customer's chat. 0 = not sure, so nothing is claimed.
@@ -270,10 +446,10 @@
     const found = await openChat(job, direct, ms > 0 ? Math.min(ms, 60000) : 30000);
     let chat = found.chat;
     if (found.reason === "login" || found.reason === "samename") return { ok: false, reason: found.reason };
-    if (found.reason === "notfound") return { ok: false, reason: "notfound", detail: found.detail || look() };
+    if (found.reason === "notfound") return { ok: false, reason: "notfound", detail: found.detail || look(), folder: found.folder || "" };
     if (!chat) {
       const labels = Array.from(document.querySelectorAll('[aria-label^="Messages"]')).map((e) => e.getAttribute("aria-label").slice(0, 30));
-      return { ok: false, reason: "nochat", detail: (found.detail || look()) + " labels=" + labels.slice(0, 2).join(" ; ") };
+      return { ok: false, reason: "nochat", detail: (found.detail || look()) + " labels=" + labels.slice(0, 2).join(" ; "), folder: found.folder || "" };
     }
     await sleep(2500); // older messages load
     chat = findChat(job, direct);
@@ -282,7 +458,7 @@
     if (!chat) {
       const again = await openChat(job, direct, 15000);
       chat = again.chat || null;
-      if (!chat) return { ok: false, reason: again.reason === "notfound" ? "notfound" : "nochat", detail: "lost after it was found: " + (again.detail || look()) };
+      if (!chat) return { ok: false, reason: again.reason === "notfound" ? "notfound" : "nochat", detail: "lost after it was found: " + (again.detail || look()), folder: again.folder || "" };
     }
     let composer = chat.composer;
     if (!job.force) {

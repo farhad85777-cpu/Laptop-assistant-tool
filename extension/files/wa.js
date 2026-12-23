@@ -1243,8 +1243,8 @@ async function waRun(job) {
   } catch (e) {
     out = { ok: false, reason: "tab", detail: String((e && e.message) || e) };
   }
-  await chrome.storage.local.set({ waLast: { at: Date.now(), ok: !!out.ok, reason: out.reason || "", detail: String(out.detail || "").slice(0, 300) } });
-  waDbg({}, "Reply #" + (job.code || "?") + (out.ok ? " sent on Facebook" : " not sent: " + (out.reason || "?") + (out.detail ? " (" + String(out.detail).slice(0, 110) + ")" : "")));
+  await chrome.storage.local.set({ waLast: { at: Date.now(), ok: !!out.ok, reason: out.reason || "", detail: String(out.detail || "").slice(0, 900) } });
+  waDbg({}, "Reply #" + (job.code || "?") + (out.ok ? " sent on Facebook" : " not sent: " + (out.reason || "?") + (out.detail ? " (" + String(out.detail).slice(0, 900) + ")" : "")));
   await waLocked(async () => chrome.storage.local.set({ waResults: (await waGet("waResults", [])).concat([Object.assign({ id: job.id }, out)]).slice(-30) }));
   await waFlush();
 }
@@ -1340,23 +1340,34 @@ async function waSendTab(job, url, active, windowId, before, ms) {
 }
 async function waSendOnFacebook(job) {
   // 6.8.0: the old Marketplace inbox address is gone (Facebook answers "Page not found" there); the Messenger list finds the Marketplace chat itself
+  // 6.9.1: when the Marketplace folder cannot be pressed on the page, the page hands back the folder's own address and that is opened as one more page (at most 3 pages in all).
+  // Every page's result goes into one line for the status page, so that it can be seen what each of them did.
   const urls = Array.from(new Set([job.url, "https://www.facebook.com/messages/t/"].filter(Boolean)));
   const retry = (o) => !!o && (o.reason === "nochat" || o.reason === "tab" || o.reason === "notfound"); // another address is tried only when nothing was typed
+  const trail = [];
+  const nameOf = (u) => (u === job.url ? "chat" : /\/messages\/t\/?$/.test(u) ? "list" : "folder");
+  const tryUrl = async (url, active, windowId, before, ms, phase) => {
+    const o = await waSendTab(job, url, active, windowId, before, ms);
+    trail.push(phase + ":" + nameOf(url) + "=" + (o.ok ? "ok" : o.reason || "?") + (!o.ok && o.detail ? " (" + String(o.detail).slice(0, 230) + ")" : ""));
+    if (!o.ok && o.folder && !urls.includes(o.folder) && urls.length < 3) urls.push(o.folder);
+    return o;
+  };
+  const withTrail = (o) => (o && !o.ok ? Object.assign({}, o, { detail: trail.join(" || ") }) : o);
   let out = { ok: false, reason: "nochat" };
   let bgTried = false;
   if (await waBgSendOn()) {
     bgTried = true;
     const fbNow = await chrome.tabs.query({ url: FB_URLS });
     const winBg = fbNow.length ? fbNow[0].windowId : undefined;
-    for (const url of urls.slice(0, 2)) {
-      out = await waSendTab(job, url, false, winBg, null, 30000);
+    for (let i = 0; i < urls.length && i < 3; i++) {
+      out = await tryUrl(urls[i], false, winBg, null, 30000, "bg");
       if (out.ok) {
         await waBgSendNote("ok");
         return out;
       }
       if (!retry(out)) {
         await waBgSendNote("found");
-        return out;
+        return withTrail(out);
       }
     }
   }
@@ -1366,12 +1377,12 @@ async function waSendOnFacebook(job) {
   const fbTabs = await chrome.tabs.query({ url: FB_URLS });
   const windowId = fbTabs.length ? fbTabs[0].windowId : undefined;
   const before = windowId ? (await chrome.tabs.query({ active: true, windowId: windowId }))[0] : null;
-  for (const url of urls) {
-    out = await waSendTab(job, url, true, windowId, before);
+  for (let i = 0; i < urls.length && i < 3; i++) {
+    out = await tryUrl(urls[i], true, windowId, before, undefined, "front");
     if (!retry(out)) break;
   }
   if (bgTried) await waBgSendNote(out && out.ok ? "front" : "lost");
-  return out;
+  return withTrail(out);
 }
 // ---------- this ID's state, for the owner's "ads" and "ids" questions on WhatsApp ----------
 // A short report about every 2 minutes to the laptop that is in charge. Nothing goes to Facebook.

@@ -121,8 +121,10 @@
     try {
       let el = box;
       for (let i = 0; i < 10 && el; i++) {
-        const a = el.querySelector ? el.querySelector('a[href*="/t/"]') : null;
-        if (a) return threadUrl(a.getAttribute("href"));
+        // 6.9.1: only when there is ONE conversation link around this chat. Several = the chat list came into view, and its first row is somebody else (or the Marketplace row)
+        const near = el.querySelectorAll ? new Set(Array.from(el.querySelectorAll('a[href*="/t/"]')).map((a) => threadUrl(a.getAttribute("href"))).filter(Boolean)) : new Set();
+        if (near.size === 1) return Array.from(near)[0];
+        if (near.size > 1) break;
         el = el.parentElement;
       }
       if (/\/t\/[^/]+/.test(location.pathname)) return location.origin + location.pathname;

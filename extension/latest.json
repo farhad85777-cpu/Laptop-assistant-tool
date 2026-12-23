@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.0",
-  "built": "2026-12-23T19:56:19Z",
+  "version": "6.9.1",
+  "built": "2026-12-23T20:37:37Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "80219a9817b96613595bb7d88d577bae6d52957e32a4ecb76b7bd6df5e79ba9b",
+      "sha256": "d98197321d135f5166693a432f83f297c74eda7d54cdac584be299940b5b8623",
       "size": 50655
     },
     {
@@ -26,8 +26,8 @@
     },
     {
       "path": "content.js",
-      "sha256": "2d81ac3b9cf04d218c6d61442110e167a8bedb436f8524680f8c9a662624fa67",
-      "size": 23789
+      "sha256": "3a9685661374737d9632d930cb6f3457ad4375902f4f814405a7211827547cbc",
+      "size": 24097
     },
     {
       "path": "fonts/OFL-Sora.txt",
@@ -106,7 +106,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "61a9dd0ccdef2fc26df098342cef9dd9f6d82ab858f53020e808bf9d2db1c8c5",
+      "sha256": "adc450b797b4f6485a669ec877edfa07c4ea8ab45d414d1d4346cb5fc06805ff",
       "size": 1466
     },
     {
@@ -155,8 +155,8 @@
       "size": 21275
     },
     {
-      "path": "sw-6.9.0.js",
-      "sha256": "d00d35ff9cb8a9e452ff8a7174ece37da3d48610e5023a5f3fbc86e8553b1f06",
+      "path": "sw-6.9.1.js",
+      "sha256": "3ee73bb12031a11992e1d6055451728f4c389904611efe3028ba9074243584bf",
       "size": 262
     },
     {
@@ -176,13 +176,13 @@
     },
     {
       "path": "wa.js",
-      "sha256": "440f6199767efd99e232586f66fc65f595a4fbef247b8a1475e0ae6cc2632c32",
-      "size": 65540
+      "sha256": "12167db3323cec137e060bc8afc2db4cdf51f87c431f44bd3ebbdc8304c55533",
+      "size": 66535
     },
     {
       "path": "wasend.js",
-      "sha256": "0fd8592658ef77c974936353d6dbba42fff7b63c8abeff332ab7bcbffda6c8c7",
-      "size": 16799
+      "sha256": "4c594d5cc8f7249664665cf35cd3740a89673096f415bdabc8f307daf86c8f36",
+      "size": 26341
     },
     {
       "path": "zoom.js",
@@ -194,5 +194,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.0: Blue Keys look (light and dark), tiny corner keys for Reply helper and Listing Helper, Messenger opens the Marketplace folder first (normal search removed), lost-chat recovery"
+  "note": "6.9.1: WhatsApp reply opens the Marketplace row of Messenger, then the customer's chat"
 }
