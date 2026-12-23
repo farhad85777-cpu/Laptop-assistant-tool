@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.24",
-  "built": "2026-12-23T13:49:58Z",
+  "version": "6.6.25",
+  "built": "2026-12-23T14:57:42Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "dc6c490b1c2af0ae516af627e67ec5b6baf822233d95bb8571f7d333a4bb14c9",
+      "sha256": "c21665a8ad026c62a4cc4fcb2807172776ebfbbce26721e405f0d9827f89bd18",
       "size": 44409
     },
     {
@@ -81,7 +81,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "d1f470745025883258d9b0fb90ec5f5ef67144308eec89b0fb7a38b047140a18",
+      "sha256": "9b34e62f03a813cae5f393c7e950784601096e53b1220b1f8332de9a2a743ff8",
       "size": 1468
     },
     {
@@ -130,8 +130,8 @@
       "size": 21275
     },
     {
-      "path": "sw-6.6.24.js",
-      "sha256": "c06d43188033647266a13fb9e4fae81f7bd8058d74605069ef87db7858a85250",
+      "path": "sw-6.6.25.js",
+      "sha256": "fb96e117cae2654abfe66c3a5cf743e76ea3ad3c83acaf1a2ba8e3b638808fbc",
       "size": 263
     },
     {
@@ -146,8 +146,8 @@
     },
     {
       "path": "update.js",
-      "sha256": "2e12465a2a363082f1f2e5ab16f5f6d23f38fd9305e00a3a934b176eb677c28c",
-      "size": 8739
+      "sha256": "04e1523abe26169e343d995709c4c56c1e32fcc728ec994988e54e4257fac258",
+      "size": 10366
     },
     {
       "path": "wa.js",
@@ -169,5 +169,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.24: open chat of a known Marketplace customer is never dropped, skip without at applied once"
+  "note": "6.6.25: Check now in the Assistant 1.8.0 makes every profile that is still on the old version update at once"
 }

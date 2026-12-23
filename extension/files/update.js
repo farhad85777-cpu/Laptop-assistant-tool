@@ -7,12 +7,15 @@
 //  - refreshes the Facebook tabs afterwards (their old scripts stop working after a reload) through the one refresh queue (rq.js, 6.5.0), but never an ad page,
 //    never a tab that holds typed text or was used a moment ago. A tab that was open during the reload cannot be asked any more:
 //    it refreshes itself when it is quiet and holds no typed text (healpage.js), heal.js steps in after 10 minutes,
+//  - 6.6.25: when the owner presses "Check now" in the Laptop Assistant (1.8.0+), a profile that is still on the old version reloads at once (once per click), busy or not,
 //  - tells the Assistant on this laptop "I started fine" (127.0.0.1:3791), so it can roll back a broken update.
 const UPD_HELPER = "http://127.0.0.1:3791";
 const UPD_MIN_SEEN_MS = 60 * 1000; // the new version must be on the disk for a minute (files are still being copied before that)
 const UPD_MAX_WAIT_MS = 15 * 60 * 1000; // a profile that is busy with a reply waits at most 15 minutes, then reloads anyway (6.5.1: was 4 hours)
 // (a profile where somebody works on an ad waits at most MM_AD_WAIT_MS = 20 minutes, see guard.js)
 const UPD_SLOT_FRESH_MS = 10 * 60 * 1000; // ad tabs opened by "Open all in tabs" in the last 10 minutes may still be filled in (6.5.1: was 2 hours)
+const UPD_FORCE_SEEN_MS = 15 * 1000; // after "Check now" (6.6.25) the new version must be on the disk for 15 seconds (the manifest is written last, so the files are complete)
+const UPD_FORCE_WINDOW_MS = 30 * 60 * 1000; // a "Check now" click counts for 30 minutes
 let updBusy = false;
 
 async function updHelper(method, path, body) {
@@ -97,6 +100,20 @@ async function updHello(kind, extra) {
   return updHelper("POST", "/ext/hello", body);
 }
 
+// 6.6.25: has the owner pressed "Check now" in the Laptop Assistant in the last 30 minutes, and has this profile not served that click yet?
+// Returns the time of the click (the number is remembered after the reload is started) or 0. An Assistant older than 1.8.0 sends no "force": 0.
+async function updForce() {
+  try {
+    const h = await updHelper("GET", "/ext/update-status");
+    const t = h && h.ok && typeof h.force === "number" ? h.force : 0;
+    if (!t || t > Date.now() + 60 * 1000 || Date.now() - t > UPD_FORCE_WINDOW_MS) return 0;
+    const s = await chrome.storage.local.get(["mmUpdForce"]);
+    return (s.mmUpdForce || 0) >= t ? 0 : t;
+  } catch (e) {
+    return 0;
+  }
+}
+
 // Called once a minute.
 async function updTick() {
   if (updBusy) return;
@@ -116,17 +133,23 @@ async function updTick() {
       seen = { v: disk, at: Date.now() };
       await chrome.storage.local.set({ mmUpdSeen: seen });
     }
-    // loop guard: this very version was already tried less than 6 hours ago and the old one is still running
-    const tr = s.mmUpdTried;
-    if (tr && tr.v === disk && tr.from === VERSION && Date.now() - tr.at < 6 * 3600 * 1000) return;
+    // (loop guard further down: this very version was already tried less than 6 hours ago and the old one is still running)
+    // 6.6.25: the owner pressed "Check now" in the Laptop Assistant (1.8.0 or newer): a profile that is still on the old version reloads at once,
+    // without waiting for ad work or a reply, and without the 6 hour loop guard - but only ONCE for each click (mmUpdForce remembers which click it has served).
+    const force = await updForce();
+    if (!force) {
+      const tr = s.mmUpdTried;
+      if (tr && tr.v === disk && tr.from === VERSION && Date.now() - tr.at < 6 * 3600 * 1000) return;
+    }
     const waited = Date.now() - seen.at;
-    if (waited < UPD_MIN_SEEN_MS) return;
-    const why = await updIdle();
+    if (waited < (force ? UPD_FORCE_SEEN_MS : UPD_MIN_SEEN_MS)) return;
+    const why = force ? "" : await updIdle();
     if (why && waited < (why === "ad" ? MM_AD_WAIT_MS : UPD_MAX_WAIT_MS)) {
       await chrome.storage.local.set({ mmUpdWait: why }); // the pop-up says what it is waiting for
       return; // try again next minute
     }
     await chrome.storage.local.remove("mmUpdWait");
+    if (force) await chrome.storage.local.set({ mmUpdForce: force });
     await chrome.storage.local.set({ mmUpdTried: { v: disk, from: VERSION, at: Date.now() }, mmUpdated: { from: VERSION, to: disk, at: Date.now(), refresh: true } });
     await updHello("reloading", { target: disk }).catch(() => {});
     chrome.runtime.reload();
