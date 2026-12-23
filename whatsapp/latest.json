@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "product": "marketplace-whatsapp-program",
+  "version": "1.5.3",
+  "built": "2026-12-23T16:15:50Z",
+  "files": [
+    {
+      "path": "VERSION",
+      "sha256": "cb15f694f3edd9a5af95a4db2f10b1bedbf88332acff2c170b95daf41bd14362",
+      "size": 5
+    },
+    {
+      "path": "autoreply.js",
+      "sha256": "969e9842c5a2fa90c6ab56545e59e6ebb967bf98610a565060ee4f146a3b1e0c",
+      "size": 7987
+    },
+    {
+      "path": "core.js",
+      "sha256": "85bb2374fff9c368a202039ed7c5b788f6498f99ea729480ee899424dca79f3f",
+      "size": 48893
+    },
+    {
+      "path": "fonts/inter-latin-400-normal.woff2",
+      "sha256": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc",
+      "size": 23664
+    },
+    {
+      "path": "fonts/inter-latin-500-normal.woff2",
+      "sha256": "f3779f1efccc4bdcdf9c0a02ab95bf6bd092ed09c48c08cedc725889edd1d19f",
+      "size": 24272
+    },
+    {
+      "path": "fonts/inter-latin-600-normal.woff2",
+      "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a",
+      "size": 24452
+    },
+    {
+      "path": "fonts/inter-latin-700-normal.woff2",
+      "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491",
+      "size": 24356
+    },
+    {
+      "path": "fonts/inter-latin-800-normal.woff2",
+      "sha256": "a7d0a50f15d389cad679238466bdb5fc9787aa0715719064ce25abaff042820d",
+      "size": 24400
+    },
+    {
+      "path": "fonts/plus-jakarta-sans-var.woff2",
+      "sha256": "153fc85b70298beeb1d61a5f723331649e7f23bb77302a66e61cb3e2fbdb5e79",
+      "size": 27348
+    },
+    {
+      "path": "icon.png",
+      "sha256": "14f1d25fd72a6eac973e41b8092d016433e0c9467930ccb57256ff9eed9badc5",
+      "size": 10748
+    },
+    {
+      "path": "ids.js",
+      "sha256": "ac36f26bb3c013dce84c530ad7afdacc2f581cba99c9b676fadc79b8ed26744f",
+      "size": 7346
+    },
+    {
+      "path": "main.js",
+      "sha256": "73c1399134c4694edf18134e34e566ca5ffe7c7609b0c9964125bfad7259e9f6",
+      "size": 1657
+    },
+    {
+      "path": "notifier.js",
+      "sha256": "e238d4ba406ce022d8a2587db1214c8fb16da5c9a53929cbb5329d554f5f4bcc",
+      "size": 9205
+    },
+    {
+      "path": "page.html",
+      "sha256": "de150eb4e067bd912e419d37e4b22d27ff2749930532039a7cf86dca93521a2b",
+      "size": 131228
+    },
+    {
+      "path": "replies.json",
+      "sha256": "07d4554c405ee7f39b04109200c83070b7d1977622677780551246095cd9dd12",
+      "size": 6144
+    },
+    {
+      "path": "server.js",
+      "sha256": "f5c1b6f0dd4d368461524606aae44055b029a527dd513b5cdbd1c507c087c530",
+      "size": 46507
+    },
+    {
+      "path": "sounds.js",
+      "sha256": "265f3bfcf4082204c62470d4ff8adf21ef243ef544d3fa778aa92832bf016ce8",
+      "size": 3484
+    },
+    {
+      "path": "updater.js",
+      "sha256": "8b0b953b17edb1ffbe7e87022100d223e00c903e371e25a300f8ad9583e76eec",
+      "size": 12139
+    },
+    {
+      "path": "whatsapp.js",
+      "sha256": "e784c62e2560b60e4535c004011a316858783881af530264fe09d6be8eb4a364",
+      "size": 7717
+    }
+  ],
+  "keep": [
+    "defaults.json"
+  ],
+  "delete": [
+    "fonts/plus-jakarta-sans-latin-700-normal.woff2",
+    "fonts/plus-jakarta-sans-latin-800-normal.woff2"
+  ],
+  "note": "New Porcelain Blue look with Light, Dark and Auto mode; Laptops online tile"
+}

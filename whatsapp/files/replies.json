@@ -1,0 +1,69 @@
+{
+ "texts": {
+  "available": "Yes, it's available. The generator is brand new and comes with a 1-year warranty.",
+  "price_26": "The brand-new 26kVA diesel silent generator is £{price}, including doorstep delivery. You can also inspect the generator before making payment, and we provide warranty, invoice and after-sales support.",
+  "price_85": "The brand-new 8.5kVA silent petrol automatic start generator is available for £{price}. It comes with doorstep delivery, doorstep inspection and cash on delivery, so you can inspect the generator before making payment. We also provide a 1-year warranty and after-sales support.",
+  "price_petrol": "The brand-new {size} petrol generator is available for £{price}. It comes with doorstep delivery, doorstep inspection and cash on delivery, so you can inspect the generator before making payment. We also provide a 1-year warranty and after-sales support.",
+  "lastprice": "The advertised price is £{price}, but for you we can do £{price20}. That includes doorstep delivery, inspection before payment and a 1-year warranty. Shall we arrange it?",
+  "sizeask": "Yes, we have the {asksize} {askfuel} generator for £{askprice}. Brand new with a 1-year warranty, doorstep delivery and cash on delivery after inspection.",
+  "sizes": "Yes, we have that too! Our brand-new range: 2.5kVA petrol £260, 5kVA petrol £300, 8.5kVA silent petrol £330 and 26kVA silent diesel £1200. All come with a 1-year warranty, doorstep delivery and cash on delivery after inspection. Which one would you like?",
+  "specs_26": "Brand: Perkins\n• Type: Silent Canopy / Soundproof Diesel Generator\n• Power Output: 26kVA (Approx. 20.8kW continuous)\n• Fuel: Diesel\n• Voltage: 240V / 380V\n• Phase: Three Phase\n• Frequency: 50/60Hz\n• Speed: 1500 RPM\n• Start: Electric Start\n• Cooling System: Intercooler with 4 Cooling Fans\n• Weight: 180kg",
+  "specs_85": "Key Specifications\n• Max Power: 8500W (8.5 kVA)\n• Fuel Type: Petrol / Gasoline\n• Engine: 4-stroke, single-cylinder, air-cooled (OHV)\n• Fuel Tank Capacity: 15 Liters\n• Runtime: Up to 12-13 hours on a full tank\n• Outlets: 3x 230V AC sockets, 1x 380V three-phase socket, 1x 12V DC outlet\n• Starting System: Recoil pull start and key start options\n• Weight: Approx. 38 kg (net)",
+  "specs_petrol": "Brand-new {size} petrol generator: powerful 4-stroke engine, electric / push start, copper winding alternator, stable voltage, wheels and handle. Runs about 12-14 hours on a full tank depending on the load. 1-year warranty and after-sales support.",
+  "load_petrol": "Yes, it will run it. It's a heavy-duty generator. The {size} gives up to about {kw} of continuous power, so it handles household appliances, power tools and most 16A equipment within that range. If you tell me the wattage of your machine, I'll confirm for you.",
+  "load_diesel": "Yes, it will run it. This is a heavy-duty Perkins diesel generator with about 20.8kW continuous power, three-phase and single-phase. It easily runs workshops, sites, farms and heavy 16A or three-phase machinery, and it's built for continuous operation.",
+  "noise_petrol": "The generator produces about 57-69 dB depending on the load, which is quiet enough for home and garden use.",
+  "noise_diesel": "This is a silent canopy generator, fully soundproofed. It produces about 64-77 dB depending on the load, which is very low for a 26kVA diesel. It's ideal for sites, farms and businesses where noise matters.",
+  "original": "Yes, it's a 100% original, brand-new generator in its sealed box. It comes with an invoice and a 1-year warranty, and you can inspect it at your door before you pay.",
+  "warranty": "The generator comes with a 1-year warranty covering manufacturing defects and faults with major components, including the engine, alternator and electrical system, subject to the warranty terms. It also includes after-sales support, so if you experience any issues, we're here to help.",
+  "location": "We are based in Leeds. If you can come for pickup, that would be the best option. Otherwise, we can deliver it to your doorstep with cash on doorstep delivery. Would you prefer delivery or collection?",
+  "delivery": "We can deliver it to you today or tomorrow, it totally depends on your postcode. What's your postcode?",
+  "payment": "Cash on doorstep delivery. You inspect the generator first, then pay.",
+  "fuel": "On a full tank it runs about 12-14 hours, depending on your load.",
+  "ats_26": "Yes, the 26kVA comes with ATS, so it starts automatically when the mains power goes off. It has both auto start and key start.",
+  "start_petrol": "It has both auto start and key start.",
+  "oil": "The generator comes without oil. Please add engine oil before the first start.",
+  "used": "Sorry, we only sell brand-new generators, all with a 1-year warranty and invoice.",
+  "number": "You can call or WhatsApp us on {phone}.",
+  "washer": "Yes, it's available. Please call or WhatsApp us on {phone} for models and prices.",
+  "order": "If you'd like to go ahead, just send us your delivery address and contact number. One of our representatives will get in touch with you to confirm the details and arrange delivery at a time that suits you best. Thank you!",
+  "orderdone": "Thank you for placing your order! Shortly our manager will contact you, so please make sure to answer his call. Thank you!",
+  "followup": "Hi {name}, are you still interested in the generator? We can deliver it to your door today or tomorrow.",
+  "hello": "Hi {name}! Thanks for your message. Yes, the generator is available. Would you like the price, specs or delivery details?"
+ },
+ "sizes": [
+  {
+   "size": "2.5kVA",
+   "kva": 2.5,
+   "fuel": "petrol",
+   "price": 260,
+   "kw": "2kW"
+  },
+  {
+   "size": "5kVA",
+   "kva": 5,
+   "fuel": "petrol",
+   "price": 300,
+   "kw": "4kW"
+  },
+  {
+   "size": "8.5kVA",
+   "kva": 8.5,
+   "fuel": "petrol",
+   "price": 330,
+   "kw": "6.8kW"
+  },
+  {
+   "size": "26kVA",
+   "kva": 26,
+   "fuel": "diesel",
+   "price": 1200,
+   "kw": "20.8kW"
+  }
+ ],
+ "phone": "+44 7828 779676",
+ "fallbackPrices": {
+  "p85": 330,
+  "p26": 1100
+ }
+}
