@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.5.5",
-  "built": "2026-12-23T17:44:54Z",
+  "version": "1.6.0",
+  "built": "2026-12-23T18:37:49Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "04c93b7e7635a43d0cb6d097f9af0a72a9973041d11847e521cc682f1668c605",
+      "sha256": "cb1d9a30bc4ab8a397f39b7d786bb82aca0b816077eefc35d7c822017d75f6a5",
       "size": 6
     },
     {
@@ -50,6 +50,11 @@
       "size": 27348
     },
     {
+      "path": "fonts/sora-var.woff2",
+      "sha256": "fa26406eeda9a3c6ec3d9ea8813c3045d6dc755e30c716d5c094e8ef43be5a7f",
+      "size": 33652
+    },
+    {
       "path": "icon.png",
       "sha256": "14f1d25fd72a6eac973e41b8092d016433e0c9467930ccb57256ff9eed9badc5",
       "size": 10748
@@ -71,8 +76,8 @@
     },
     {
       "path": "page.html",
-      "sha256": "7c5b857c90b5f335419e82f506186314518fe210bcb52df021db272e783de841",
-      "size": 133155
+      "sha256": "027c84a8a39f3150e23ad4120949a11505095db398e2e0095c9541a27d9a510b",
+      "size": 146240
     },
     {
       "path": "replies.json",
@@ -81,7 +86,7 @@
     },
     {
       "path": "server.js",
-      "sha256": "322e7c4424220f1ec050e245a4ea510f2c78888d294dcdf442209575c53f2e88",
+      "sha256": "89fa5974e0104744b862afa280f2935abd6ec1029b6ba7bfe2e54e745be32975",
       "size": 46507
     },
     {
@@ -104,5 +109,5 @@
     "defaults.json"
   ],
   "delete": [],
-  "note": "Update now button works in one click; retries soon when busy; clearer update errors; readable text and small-window fixes"
+  "note": "Green Keys look: raised keycap buttons, dark LCD tiles, light and dark. Look only, messages work the same."
 }
