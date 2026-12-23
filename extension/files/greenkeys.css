@@ -1,0 +1,78 @@
+@import url("fonts/sora.css");
+/* ===== GREEN KEYS: design system for Marketplace Monitor (pop-up + Ads Library + Options) =====
+   Look: hardware panel. Raised keycaps, a recessed LCD screen with LED bar, rocker tabs, plates with a visible bottom edge.
+   Pure CSS. No scripts, no images, no network. Font: Sora (bundle it locally), fallback Segoe UI. */
+:root{
+  --gk-font:Sora,"Segoe UI",system-ui,sans-serif;
+  --gk-ink:#1E3A2B; --gk-mut:#4A6455;
+  --gk-green-1:#1C9A52; --gk-green-2:#117536; --gk-green-edge:#0A4F24;
+  --gk-plate-1:#F8FBF7; --gk-plate-2:#E3EBE2; --gk-plate-low:#BCCABB;
+  --gk-bezel:#CBD8CA; --gk-thick:#9DB09C;
+  --gk-card-edge:#B3C3B2; --gk-track:#C9D5C8; --gk-white-edge:#9FB19E;
+  --gk-lcd-1:#0A2417; --gk-lcd-2:#113826; --gk-lcd-text:#E8FFF1; --gk-lcd-label:#9FE6BC; --gk-neon:#4ADE80;
+}
+.gk-page{background:linear-gradient(160deg,#E6EDE4,#C6D4C5);font-family:var(--gk-font);color:var(--gk-ink)}
+.gk-page *{box-sizing:border-box}
+.gk-page button{font-family:inherit;cursor:pointer;border:0}
+
+/* Panel: the housing. --float = Ads Library / Options pages (tab with margin around it). --flat = toolbar pop-up (the popup fills its window, so the outer shadow is replaced by an inset ring). */
+.gk-panel{border-radius:34px;background:linear-gradient(180deg,var(--gk-plate-1),var(--gk-plate-2));display:flex;flex-direction:column}
+.gk-panel--float{box-shadow:inset 0 3px 0 #fff,inset 0 -4px 0 var(--gk-plate-low),0 0 0 6px var(--gk-bezel),0 16px 0 6px var(--gk-thick),0 44px 50px rgba(20,60,35,.38)}
+.gk-panel--flat{border-radius:0;box-shadow:inset 0 3px 0 #fff,inset 0 0 0 5px var(--gk-bezel),inset 0 -8px 0 -3px var(--gk-thick)}
+
+/* Keycap buttons. Pressing moves the key down 7px (hardware feel). Always a real <button>. */
+.gk-key{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px;border-radius:15px;color:#fff;font-size:15px;font-weight:800;background:linear-gradient(180deg,var(--gk-green-1),var(--gk-green-2));box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -6px 8px rgba(0,60,20,.25),0 8px 0 var(--gk-green-edge),0 14px 16px rgba(10,60,30,.38);transition:transform .08s,box-shadow .08s}
+.gk-key:active{transform:translateY(7px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--gk-green-edge),0 3px 6px rgba(10,60,30,.3)}
+.gk-key:focus-visible{outline:3px solid #1E3A2B;outline-offset:4px}
+.gk-key--white{color:var(--gk-ink);font-size:13.5px;background:linear-gradient(180deg,#fff,#E6EEE5);box-shadow:inset 0 2px 0 #fff,0 7px 0 var(--gk-white-edge),0 12px 14px rgba(20,60,35,.2)}
+.gk-key--white:active{box-shadow:inset 0 2px 0 #fff,0 1px 0 var(--gk-white-edge),0 3px 6px rgba(10,60,30,.2)}
+.gk-key--sm{height:34px;padding:0 13px;border-radius:10px;font-size:12px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 var(--gk-green-edge)}
+.gk-key--sm:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--gk-green-edge)}
+.gk-key--round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -4px 6px rgba(0,60,20,.25),0 5px 0 var(--gk-green-edge),0 9px 10px rgba(10,60,30,.35)}
+.gk-key--round:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--gk-green-edge)}
+.gk-logo{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--gk-green-1),var(--gk-green-2));box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -5px 6px rgba(0,60,20,.3),0 7px 0 var(--gk-green-edge),0 12px 12px rgba(10,60,30,.35)}
+
+/* LCD screen (Posted today). Dark glass recessed into the panel. */
+.gk-lcd{border-radius:24px;padding:16px 18px;background:linear-gradient(180deg,var(--gk-lcd-1),var(--gk-lcd-2));box-shadow:inset 0 7px 16px rgba(0,0,0,.65),0 0 0 5px #D3DED2,0 0 0 7px #A4B6A3,0 8px 0 6px #8FA48E,0 18px 20px 6px rgba(20,60,35,.3)}
+.gk-lcd__label{font-size:12px;font-weight:700;color:var(--gk-lcd-label);letter-spacing:.06em;text-transform:uppercase}
+.gk-lcd__big{font-size:46px;font-weight:800;color:var(--gk-lcd-text);line-height:1.05;text-shadow:0 0 16px rgba(74,222,128,.7)}
+.gk-lcd__big small{font-size:21px;font-weight:700;color:var(--gk-lcd-label)}
+.gk-lcd__side{font-size:12px;font-weight:700;color:#BFF0D2;text-align:right;line-height:1.5}
+.gk-led{display:flex;gap:4px;margin-top:12px}
+.gk-led i{flex:1;height:14px;border-radius:4px;background:#17402B;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+.gk-led i.on{background:linear-gradient(180deg,#86F2B0,#22C55E);box-shadow:0 0 10px rgba(74,222,128,.8),inset 0 1px 0 rgba(255,255,255,.7)}
+
+/* Rocker tabs: a recessed track, the selected tab is a raised green key. Use real <button>, aria-pressed or role=tab. */
+.gk-rocker{display:flex;gap:4px;padding:5px;border-radius:20px;background:var(--gk-track);box-shadow:inset 0 4px 8px rgba(30,60,40,.4),0 2px 0 #fff}
+.gk-rocker button{flex:1;padding:10px 4px;border-radius:15px;font-size:12.5px;font-weight:700;white-space:nowrap;background:transparent;color:#2F4A3B;box-shadow:none;transition:transform .08s,box-shadow .08s}
+.gk-rocker button[aria-pressed="true"]{color:#fff;background:linear-gradient(180deg,var(--gk-green-1),var(--gk-green-2));transform:translateY(-1px);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -4px 6px rgba(0,60,20,.25),0 5px 0 var(--gk-green-edge),0 8px 10px rgba(10,60,30,.3)}
+.gk-rocker button:active{transform:translateY(3px)}
+
+/* Plates (rows and cards) with a visible bottom edge, and a recessed slot for the picture. */
+.gk-card{display:flex;align-items:center;gap:11px;background:#fff;border-radius:18px;padding:8px 12px 8px 8px;box-shadow:inset 0 2px 0 #fff,0 5px 0 var(--gk-card-edge),0 10px 14px rgba(20,60,35,.14)}
+.gk-card--big{align-items:stretch;border-radius:20px;padding:11px;gap:12px;box-shadow:inset 0 2px 0 #fff,0 6px 0 var(--gk-card-edge),0 12px 16px rgba(20,60,35,.14)}
+.gk-slot{width:50px;height:50px;flex:none;border-radius:13px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#CFE3D3,#E4F0E6);box-shadow:inset 0 4px 7px rgba(20,70,40,.38),0 1.5px 0 #fff}
+.gk-slot--big{width:86px;height:94px;border-radius:15px;box-shadow:inset 0 5px 8px rgba(20,70,40,.38),0 1.5px 0 #fff}
+.gk-slot img{width:100%;height:100%;object-fit:cover;display:block}
+.gk-title{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gk-sub{font-size:12px;color:var(--gk-mut);font-weight:600}
+
+/* Chips: stamped tags. Same three colours everywhere. */
+.gk-chip{flex:none;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;color:#14532D;background:#CDEFD8;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 0 #8FC5A2}
+.gk-chip--next{color:#78350F;background:#FDE68A;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 0 #D9B545}
+.gk-chip--ready{color:#7C2D12;background:#FFE1CB;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 0 #E5A98A}
+
+/* Dark indicator slot (WhatsApp on, ID 7) with a glowing LED dot. */
+.gk-wa{flex:none;display:flex;align-items:center;gap:7px;background:#0E2A1B;color:#C8F7DA;border-radius:99px;padding:6px 12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:inset 0 3px 6px rgba(0,0,0,.65),0 2px 0 #fff}
+.gk-wa::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--gk-neon);box-shadow:0 0 9px 2px rgba(74,222,128,.85)}
+.gk-wa--off::before{background:#7A8F82;box-shadow:none}
+.gk-pill{background:#0E2A1B;color:#C8F7DA;border-radius:99px;padding:7px 16px;font-size:12.5px;font-weight:700;box-shadow:inset 0 3px 6px rgba(0,0,0,.65),0 2px 0 #fff}
+
+/* Amber plate for notices (Next ad is due ...). */
+.gk-note{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#FEF0B0,#FDE68A);border-radius:14px;padding:12px 16px;font-size:12.5px;font-weight:700;color:#78350F;box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 5px 0 #D9B545,0 10px 12px rgba(120,80,0,.18)}
+
+/* Text fields: recessed slot. */
+.gk-field{width:100%;height:46px;padding:0 16px;border:0;border-radius:14px;font:600 14px var(--gk-font);color:var(--gk-ink);background:#fff;box-shadow:inset 0 4px 8px rgba(30,60,40,.28),0 2px 0 #fff}
+.gk-field:focus-visible{outline:3px solid #15803D;outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){.gk-key,.gk-rocker button{transition:none}}

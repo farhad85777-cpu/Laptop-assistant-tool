@@ -605,6 +605,7 @@ async function waPriceStat(kind) {
   }
 }
 // open the customer's chat and read the listing on top of it
+// 6.8.0: the chat's own address first, then the plain Messenger list (the customer is picked from it); a page that is "not available" is given up at once
 async function waReadChat(x) {
   const fbTabs = await chrome.tabs.query({ url: FB_URLS });
   if (!fbTabs.length) return null;
@@ -612,30 +613,39 @@ async function waReadChat(x) {
   let out = null;
   let skipped = false;
   let foundAt = "";
+  let last = null; // what the last page that did not show the chat looked like
+  const addrs = Array.from(new Set([x.url, "https://www.facebook.com/messages/t/"].filter(Boolean)));
   // quietly in the background first; in front only if that showed no price
   for (const active of [false, true]) {
     if (active && !(await waAway())) {
       skipped = true; // somebody may be working (here or in another ID): nothing is put in front of them (the price stays unknown)
       break;
     }
-    const before = (await chrome.tabs.query({ active: true, windowId: windowId }))[0];
-    let tab = null;
-    try {
-      await waOwnClean(0); // forgotten tabs of an earlier run first: never a pile of them
-      tab = await chrome.tabs.create({ url: x.url || "https://www.facebook.com/messages/t/", active: active, windowId: windowId });
-      waBusy.add(tab.id);
-      await waOwnAdd(tab);
-      await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
-      out = await waAsk(tab.id, { type: "waRead", job: { name: x.name, url: x.url, item: x.item }, direct: !!x.url });
-    } catch (e) {
-      out = null;
-    } finally {
-      if (tab) await waCloseTab(tab, active ? before : null);
+    for (const url of addrs) {
+      const before = (await chrome.tabs.query({ active: true, windowId: windowId }))[0];
+      let tab = null;
+      try {
+        await waOwnClean(0); // forgotten tabs of an earlier run first: never a pile of them
+        tab = await chrome.tabs.create({ url: url, active: active, windowId: windowId });
+        waBusy.add(tab.id);
+        await waOwnAdd(tab);
+        await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+        out = await waAsk(tab.id, { type: "waRead", job: { name: x.name, url: x.url, item: x.item }, direct: !!x.url && url === x.url });
+      } catch (e) {
+        out = null;
+      } finally {
+        if (tab) await waCloseTab(tab, active ? before : null);
+      }
+      if (out && out.reason && !out.price) last = out;
+      // another address only when the chat itself could not be opened (not found / not on screen / the tab did not answer)
+      if (!out || !(out.reason === "nochat" || out.reason === "notfound" || out.reason === "tab")) break;
+      if (out && out.price) break;
     }
     if (out && out.price) foundAt = active ? "front" : "bg";
     if (out && (out.price || out.reason === "samename" || out.reason === "login" || out.reason === "yield")) break;
   }
   if (!(out && out.reason === "yield")) await waPriceStat(foundAt || (skipped ? "skip" : "none"));
+  if (!foundAt && last && last.reason !== "yield") waDbg({}, "Price not read: " + last.reason + (last.detail ? " (" + String(last.detail).slice(0, 110) + ")" : "")).catch(() => {});
   return out;
 }
 // is there a laptop that can put it on WhatsApp right now?
@@ -1234,7 +1244,7 @@ async function waRun(job) {
     out = { ok: false, reason: "tab", detail: String((e && e.message) || e) };
   }
   await chrome.storage.local.set({ waLast: { at: Date.now(), ok: !!out.ok, reason: out.reason || "", detail: String(out.detail || "").slice(0, 300) } });
-  waDbg({}, "Reply #" + (job.code || "?") + (out.ok ? " sent on Facebook" : " not sent: " + (out.reason || "?")));
+  waDbg({}, "Reply #" + (job.code || "?") + (out.ok ? " sent on Facebook" : " not sent: " + (out.reason || "?") + (out.detail ? " (" + String(out.detail).slice(0, 110) + ")" : "")));
   await waLocked(async () => chrome.storage.local.set({ waResults: (await waGet("waResults", [])).concat([Object.assign({ id: job.id }, out)]).slice(-30) }));
   await waFlush();
 }
@@ -1329,8 +1339,9 @@ async function waSendTab(job, url, active, windowId, before, ms) {
   return out;
 }
 async function waSendOnFacebook(job) {
-  const urls = Array.from(new Set([job.url, "https://www.facebook.com/messages/t/", "https://www.facebook.com/marketplace/inbox/"].filter(Boolean)));
-  const retry = (o) => !!o && (o.reason === "nochat" || o.reason === "tab"); // another address is tried only when nothing was typed
+  // 6.8.0: the old Marketplace inbox address is gone (Facebook answers "Page not found" there); the Messenger list finds the Marketplace chat itself
+  const urls = Array.from(new Set([job.url, "https://www.facebook.com/messages/t/"].filter(Boolean)));
+  const retry = (o) => !!o && (o.reason === "nochat" || o.reason === "tab" || o.reason === "notfound"); // another address is tried only when nothing was typed
   let out = { ok: false, reason: "nochat" };
   let bgTried = false;
   if (await waBgSendOn()) {
@@ -1338,7 +1349,7 @@ async function waSendOnFacebook(job) {
     const fbNow = await chrome.tabs.query({ url: FB_URLS });
     const winBg = fbNow.length ? fbNow[0].windowId : undefined;
     for (const url of urls.slice(0, 2)) {
-      out = await waSendTab(job, url, false, winBg, null, 20000);
+      out = await waSendTab(job, url, false, winBg, null, 30000);
       if (out.ok) {
         await waBgSendNote("ok");
         return out;

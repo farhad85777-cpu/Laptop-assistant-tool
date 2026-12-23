@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ads Library - Marketplace Monitor</title>
   <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="greenkeys.css">
   <style>
     :root {
       --bg: #f3f5fa; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --soft: #f8fafc;
@@ -120,28 +121,31 @@
   </style>
   <link rel="stylesheet" href="theme.css">
 </head>
-<body>
+<body class="gk-page">
+<div class="gk-wrap"><div class="gk-panel gk-panel--float gk-libpanel">
   <div class="top">
     <div class="in">
       <div class="brand">
-        <img src="icons/icon128.png" alt="">
+        <div class="gk-logo gk-logo--lg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V6l7 8 7-8v13"/></svg></div>
         <div>
           <h1>Ads Library</h1>
-          <small>Marketplace Monitor by Hamid &middot; Listing Helper</small>
+          <small class="gk-sub">Marketplace Monitor by Hamid &middot; Listing Helper</small>
         </div>
         <div class="sp"></div>
-        <button class="idchip" id="idchip" title="This profile's ID number">ID not set</button>
+        <button class="idchip gk-pill" id="idchip" title="This profile's ID number">ID not set</button>
         <a class="toplink" href="options.html">Messages status</a>
       </div>
-      <nav role="tablist" id="nav"></nav>
+      <nav role="tablist" id="nav" class="gk-rocker"></nav>
     </div>
   </div>
   <main id="main"></main>
   <footer>Everything here is saved in this Chrome profile. Use Backup to copy it to your other profiles.<br>
     Support: <a href="https://wa.me/923126293929" target="_blank" rel="noopener">WhatsApp Hamid 0312-6293929</a> &middot; <span id="ver"></span></footer>
+</div></div>
   <input type="file" id="filePick" accept="image/*" multiple hidden>
   <script src="config.js"></script>
   <script src="local.js"></script>
+  <script src="gkmodel.js"></script>
   <script src="libshare.js"></script>
   <script src="library.js"></script>
 </body>

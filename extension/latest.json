@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.7.0",
-  "built": "2026-12-23T17:54:06Z",
+  "version": "6.8.0",
+  "built": "2026-12-23T18:48:42Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "671792e9d7a94f0725054314e196f811f97da2450ed10be54a229a6f04d790b9",
+      "sha256": "1dcca654c7b0f1291f7dd87753b7bd377873697e45a5873469d3715d10ab5382",
       "size": 50655
     },
     {
@@ -15,14 +15,24 @@
       "size": 23789
     },
     {
-      "path": "fonts/nunito.css",
-      "sha256": "ac0b7a2077f9d26bf87a4c1ab426d95dd148872de16b21f24354eeec2019a0e3",
-      "size": 52477
+      "path": "fonts/OFL-Sora.txt",
+      "sha256": "1ec9623d38c445eb4dfe5fcc783e0f0ee728cc97ca157ce1f8cb2b3bf9d9b0d9",
+      "size": 4382
     },
     {
-      "path": "fonts/OFL-Nunito.txt",
-      "sha256": "40991bfa02ac620aae16dc527f3c47765a25e43f270d4c301ee6ab663a8d9015",
-      "size": 4491
+      "path": "fonts/sora.css",
+      "sha256": "4bee132534952fad995f9f667ad409337a089c25da6c529d34c8efd067dc146d",
+      "size": 45170
+    },
+    {
+      "path": "gkmodel.js",
+      "sha256": "b0e5f4f31ff2792b784182ea4ff58f15960404c03cdb982eada0e97cbfcfac75",
+      "size": 4177
+    },
+    {
+      "path": "greenkeys.css",
+      "sha256": "f82fa0b487232987f7394f3e272772ca6ed5589483fbf504af8227082da6ea2c",
+      "size": 8371
     },
     {
       "path": "guard.js",
@@ -41,33 +51,33 @@
     },
     {
       "path": "icons/icon128.png",
-      "sha256": "f9ac15c9d638472a44415f508bed9b974373ed317a931349caf1ebb3b2551dd0",
-      "size": 14952
+      "sha256": "fbae4faaae664ef840c541427c2c261921d9743d73bbe860bf2a9038ed819eb0",
+      "size": 9352
     },
     {
       "path": "icons/icon16.png",
-      "sha256": "a94c5ebc27dd071d546d40b4cc83efcf900cfe77ba527fa54a8ed7addb7e53a1",
-      "size": 816
+      "sha256": "18a8a1c87f7824ae36c5fae7de4b8e0687d832a0f22f9446ff16e4a94d96d8af",
+      "size": 743
     },
     {
       "path": "icons/icon32.png",
-      "sha256": "e46bc5d667836c62f7982e9acf4d224a7e34c5df7fea13595ce5e557854bb971",
-      "size": 2082
+      "sha256": "439019cc3e68b0d5cddeeaed408c2b2e33692c4a227207b01579205213306c3e",
+      "size": 1903
     },
     {
       "path": "icons/icon48.png",
-      "sha256": "f59fa6ed4e9d4066abab09f1339c52b5f331f7eb0512dcb330562e374b3d95a2",
-      "size": 3543
+      "sha256": "77a75a79db1338889712bc057ca44ccdff76b3a819b593cff0269880f7fef9eb",
+      "size": 3080
     },
     {
       "path": "library.html",
-      "sha256": "c03b3db91cd9152f2eadf86e247422799dfa871a60bcfcf3e26c08de41914e8e",
-      "size": 11945
+      "sha256": "72944800e8a230d814b69df7403fed8b520777e8337384cd746d69f2b19a3660",
+      "size": 12367
     },
     {
       "path": "library.js",
-      "sha256": "e7189a7e80d1d92ec37f43a5c5d0a890a6f186ef4c6b1b172429d21cb4ceb1cf",
-      "size": 31199
+      "sha256": "aae030bc03abf47a1ef1c8b1f486bba02869ca4aca3e9f50f79801aff7540828",
+      "size": 31393
     },
     {
       "path": "libshare.js",
@@ -76,8 +86,8 @@
     },
     {
       "path": "listing.js",
-      "sha256": "797bd81bf2b0d55afe74321974eeabdec7346e5bbad710ae08756cbdf7caec33",
-      "size": 81585
+      "sha256": "2674b7381151c94552d9530421bca1360659635707190f078d6170a703d34dd8",
+      "size": 83488
     },
     {
       "path": "local.js",
@@ -91,7 +101,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "5c89eb4c761cccb5925fcedede4f5803e842da99d5cb1b78d349ee4588af7bc4",
+      "sha256": "4b8f72a8a85f7348271b91bcbf04e1fe5b69662d0a27bd79248dde9d37a05fee",
       "size": 1466
     },
     {
@@ -101,8 +111,8 @@
     },
     {
       "path": "options.html",
-      "sha256": "1bb7f8315a901f44284fe102afc4c6440f807288f996e30e69d3d447ad8e39a1",
-      "size": 15595
+      "sha256": "2898698997dd78429fea1521442dc1a282886a020d322392a59efdc403f12f0e",
+      "size": 15874
     },
     {
       "path": "options.js",
@@ -111,18 +121,18 @@
     },
     {
       "path": "popup.css",
-      "sha256": "a982a70a2658db55031edb6c17952bab384ebe78a2f384945a7b3d15ed245cf1",
-      "size": 11685
+      "sha256": "8d339306f8b99dbff415be13374dda60698936b2cf185df401ece1ef057662b7",
+      "size": 5428
     },
     {
       "path": "popup.html",
-      "sha256": "508b27d2f9dca6c66fcb543a85dce9250f60c90d8a2244a8acc4b81398b247a4",
-      "size": 867
+      "sha256": "4d285004bf1f7d5fde7f86bae15f3cd902890043255eb068d607ff98eef0881d",
+      "size": 1238
     },
     {
       "path": "popup.js",
-      "sha256": "4dec72809879001bbf0500cec7382fe9dcf7501606f28eb521395129ea104b7c",
-      "size": 15594
+      "sha256": "60528c8f41762aeefd5ff8b50c8d888aecac7afc7af7b0b2d96e58a0a8bc132b",
+      "size": 16222
     },
     {
       "path": "quietvideo.js",
@@ -131,8 +141,8 @@
     },
     {
       "path": "reply.js",
-      "sha256": "3847f348e0a12d4d00db100bb6b3ea543aefc19cc67b8d2d820aedcc346eb7d2",
-      "size": 44439
+      "sha256": "3408394b5d1975c235d5823421896b3459ecfdde439f0142f6d982bdd6344c75",
+      "size": 45815
     },
     {
       "path": "rq.js",
@@ -140,14 +150,14 @@
       "size": 21275
     },
     {
-      "path": "sw-6.7.0.js",
-      "sha256": "d4c1da726067ddc4a09815772c2c97b4772653ac72eaf03a33ec32341d90d8ac",
+      "path": "sw-6.8.0.js",
+      "sha256": "fcc6ba4552412183acdfb46d4e7a900ae346fb25f42316c84e94ac174a3ff9ac",
       "size": 262
     },
     {
       "path": "theme.css",
-      "sha256": "b6c9a38373f25654a8ec875b3c7c27dd8aefdf972ab0f0f4f922f1dd31e3673e",
-      "size": 8457
+      "sha256": "71e9489e70a25d20eca9f0b07e227197504d5f424b83d67713eb5b9736bca9b4",
+      "size": 14966
     },
     {
       "path": "uk-locations.txt",
@@ -161,13 +171,13 @@
     },
     {
       "path": "wa.js",
-      "sha256": "32285d8310ea43179d57cc0f1915baee9cd67ca80ea72e600754f5f7834a822a",
-      "size": 64465
+      "sha256": "440f6199767efd99e232586f66fc65f595a4fbef247b8a1475e0ae6cc2632c32",
+      "size": 65540
     },
     {
       "path": "wasend.js",
-      "sha256": "29c8207a144a4d3e1f6bc9ea1d4e209efbe8490a8887258538300085844f5541",
-      "size": 11814
+      "sha256": "29dba77e7abc2a49db0a4e9d7a34a6fa245502c6688cddf73145b33361f4fab7",
+      "size": 16564
     },
     {
       "path": "zoom.js",
@@ -179,5 +189,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.7.0: new warm 3D look (orange keys and cards, new icon, light and dark); looks only, nothing else changed"
+  "note": "6.8.0: Green Keys look; replies and price lookups find the customer's chat (no dead Marketplace inbox address, Page not found recognised, chat number, Marketplace folder, search)"
 }

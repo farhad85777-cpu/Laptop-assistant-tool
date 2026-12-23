@@ -454,21 +454,30 @@
   .form{border-top-color:#eaecf0}
   .wa{color:#067647}.msg{background:#ecfdf3;color:#067647}
   .pill{background:#16a34a;box-shadow:0 8px 22px rgba(22,163,74,.35)}.pill i{background:#fff}
-  /* 6.7.0: warm 3D look (colours and raised keys only) */
-  .p{border-color:#ebd7bc;box-shadow:0 6px 0 #ebd7bc,0 22px 44px rgba(92,52,16,.28);color:#2b1b10}
-  .h{background:#fff8ef;color:#2b1b10;border-bottom:1px solid #ebd7bc}
-  .h small{color:#9a3412}
-  .h button{background:linear-gradient(180deg,#fff,#f7ebdb);color:#5c4636;box-shadow:inset 0 1px 0 #fff,0 2px 0 #e3cdb0}
-  .q{background:#fff8ef;color:#5c4636}
-  .sug button{border-color:#fdba74;background:#fff3e3;color:#2b1b10}
-  .sug button:hover,.chips button:hover{border-color:#ea580c}
-  .chips button,.st button{border-color:#ebd7bc;color:#2b1b10}
-  .fu{background:linear-gradient(180deg,#dd5c0e,#b23f09);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #8f3207}
-  .st button.on{background:linear-gradient(180deg,#dd5c0e,#b23f09);border-color:#b23f09;color:#fff}
-  .go{background:linear-gradient(180deg,#dd5c0e,#b23f09);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #8f3207}
-  .go:active,.fu:active{transform:translateY(2px);box-shadow:0 1px 0 #8f3207}
-  .form{border-top-color:#ebd7bc}
-  .pill{background:linear-gradient(180deg,#dd5c0e,#b23f09);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #8f3207,0 10px 20px rgba(194,65,12,.38)}
+  /* 6.8.0: Green Keys look (colours and raised keys only; nothing here changes what anything does) */
+  .p{scrollbar-width:thin;scrollbar-color:#B3C3B2 transparent;font-family:Sora,"Segoe UI",system-ui,sans-serif;border:0;border-radius:24px;background:linear-gradient(180deg,#F8FBF7,#E3EBE2);color:#1E3A2B;box-shadow:inset 0 3px 0 #fff,0 0 0 5px #CBD8CA,0 11px 0 5px #9DB09C,0 28px 46px rgba(20,60,35,.38)}
+  .h{background:transparent;color:#1E3A2B;border-bottom:0;border-radius:24px 24px 0 0}
+  .h small{color:#117536;font-weight:700}
+  .h button{background:linear-gradient(180deg,#fff,#E6EEE5);color:#1E3A2B;border-radius:8px;box-shadow:inset 0 2px 0 #fff,0 3px 0 #9FB19E}
+  .h button:active{transform:translateY(2px);box-shadow:0 1px 0 #9FB19E}
+  .row input,.form input,.form textarea{border:0;border-radius:11px;background:#fff;color:#1E3A2B;font-weight:600;box-shadow:inset 0 3px 6px rgba(30,60,40,.26),0 2px 0 #fff}
+  .row input.need{background:#FFE1CB}
+  .q{background:#fff;color:#1E3A2B;border-radius:12px;font-weight:600;box-shadow:inset 0 2px 0 #fff,0 3px 0 #B3C3B2}
+  .scam{background:#FFE1CB;color:#7C2D12;font-weight:700}
+  .it,.sec,.ft{color:#4A6455;font-weight:700}
+  .sug button{border:0;background:#fff;color:#1E3A2B;border-radius:13px;box-shadow:inset 0 2px 0 #fff,0 4px 0 #B3C3B2}
+  .sug button:hover,.chips button:hover{background:#F1F8F2}
+  .sug button span{color:#4A6455;font-weight:600}
+  .chips button,.st button{border:0;background:linear-gradient(180deg,#fff,#E6EEE5);color:#1E3A2B;font-weight:700;box-shadow:inset 0 2px 0 #fff,0 3px 0 #9FB19E}
+  .chips button:active,.st button:active{transform:translateY(2px);box-shadow:0 1px 0 #9FB19E}
+  .fu,.go{border-radius:13px;background:linear-gradient(180deg,#1C9A52,#117536);color:#fff;font-weight:800;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 7px rgba(0,60,20,.25),0 5px 0 #0A4F24,0 10px 14px rgba(10,60,30,.32)}
+  .fu:active,.go:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 #0A4F24}
+  .st button.on{background:linear-gradient(180deg,#1C9A52,#117536);color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 3px 0 #0A4F24}
+  .form{border-top-color:#C9D5C8}
+  .form label{color:#1E3A2B}
+  .wa{color:#117536}
+  .msg{background:#DDF1E3;color:#14532D;font-weight:700}.msg.bad{background:#FFE1CB;color:#7C2D12}
+  .pill{background:linear-gradient(180deg,#1C9A52,#117536);font-family:Sora,"Segoe UI",system-ui,sans-serif;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 #0A4F24,0 12px 18px rgba(10,60,30,.38)}.pill i{background:#86F2B0;box-shadow:0 0 8px rgba(134,242,176,.9)}
   .h{cursor:grab;user-select:none;-webkit-user-select:none}.h button{cursor:pointer}.pill{cursor:grab;user-select:none;-webkit-user-select:none}
   `;
 
