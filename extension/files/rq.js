@@ -141,19 +141,41 @@ async function rqPaceSample(ms, ok, slowFlag) {
     /* optional */
   }
 }
+// 6.6.18: the only routine refresh is ONE safety refresh per tab per HOUR, laid out so that the office never loads together: the hour is cut into
+// 25 places by the profile and, inside each place, every laptop has its own moment (laptop 01 first, then 02, 03 ... 25), see rqPhase.
+// A tab that stops giving data (asleep, unloaded, dead helper) is still woken at once, and after an update it is refreshed once.
+// There is no 5-minute refresh any more and the Assistant cannot make the hour shorter (smaller numbers from it or from the status page are lifted to 60).
+// "legacyRefresh" is a stored value that nothing in the program sets: it brings back the old rules (5 / 20 minutes) and exists only so the older tests still run.
+const RQ_ROUTINE_MIN_MIN = 60;
+async function rqLegacy() {
+  try {
+    return (await chrome.storage.local.get("legacyRefresh")).legacyRefresh === true;
+  } catch (e) {
+    return false;
+  }
+}
+async function rqRoutineOn() {
+  try {
+    return (await chrome.storage.local.get("routineRefresh")).routineRefresh !== false;
+  } catch (e) {
+    return true;
+  }
+}
 // ---------- settings: smart refresh on/off and the safety minutes ----------
 // Order: set by the Laptop Assistant (mmCentral) > set on this profile's status page > default (smart refresh on, 20 minutes).
 async function rqSettings() {
   let s = {};
   try {
-    s = await chrome.storage.local.get(["smartRefresh", "safetyMin", "mmCentral"]);
+    s = await chrome.storage.local.get(["smartRefresh", "safetyMin", "mmCentral", "legacyRefresh"]);
   } catch (e) {
     s = {};
   }
   const c = s.mmCentral || {};
-  const smart = typeof c.smartRefresh === "boolean" ? c.smartRefresh : s.smartRefresh !== false;
+  const legacy = s.legacyRefresh === true;
+  // 6.6.18: smart refresh is always on (the 5-minute "every tab" mode is gone) and the safety refresh is once an hour at most
+  const smart = legacy ? (typeof c.smartRefresh === "boolean" ? c.smartRefresh : s.smartRefresh !== false) : true;
   let min = Number(c.safetyMin) > 0 ? Number(c.safetyMin) : Number(s.safetyMin) > 0 ? Number(s.safetyMin) : RQ_SAFETY_DEFAULT_MIN;
-  min = Math.max(RQ_SAFETY_LOW_MIN, Math.min(RQ_SAFETY_HIGH_MIN, Math.round(min)));
+  min = Math.max(legacy ? RQ_SAFETY_LOW_MIN : RQ_ROUTINE_MIN_MIN, Math.min(RQ_SAFETY_HIGH_MIN, Math.round(min)));
   return { smart: smart, safetyMin: min, central: typeof c.smartRefresh === "boolean" || Number(c.safetyMin) > 0 };
 }
 

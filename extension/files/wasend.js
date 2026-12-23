@@ -194,8 +194,8 @@
     return { price: ad && !differs ? ad.price : 0, item: job.item || title };
   }
 
-  async function send(job, direct) {
-    const found = await openChat(job, direct, 30000);
+  async function send(job, direct, ms) {
+    const found = await openChat(job, direct, ms > 0 ? Math.min(ms, 60000) : 30000);
     let chat = found.chat;
     if (found.reason === "login" || found.reason === "samename") return { ok: false, reason: found.reason };
     if (!chat) {
@@ -256,7 +256,7 @@
         readAd(msg.job, msg.direct).then(sendResponse, () => sendResponse({ price: 0, item: "" }));
         return true;
       } else if (msg.type === "waSend") {
-        send(msg.job, msg.direct).then(sendResponse, (e) => sendResponse({ ok: false, reason: "type", detail: String((e && e.message) || e) }));
+        send(msg.job, msg.direct, msg.ms).then(sendResponse, (e) => sendResponse({ ok: false, reason: "type", detail: String((e && e.message) || e) }));
         return true;
       }
     });

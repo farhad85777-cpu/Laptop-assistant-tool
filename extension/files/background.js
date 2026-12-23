@@ -1,5 +1,5 @@
-// Marketplace Monitor 6.6.16 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
-importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js");
+// Marketplace Monitor 6.6.24 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js");
 
 const VERSION = chrome.runtime.getManifest().version;
 const FB_URLS = ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://m.facebook.com/*", "https://www.messenger.com/*"];
@@ -770,7 +770,8 @@ async function updateTab(tabId, raw, loading) {
   await saveTabState(st);
   if (rec.count > 0 && raw === 0 && !loading) scheduleRecheck(tabId);
   const total = Math.max.apply(null, Object.values(st).map((x) => x.count || 0).concat([0]));
-  return { changed: !old || old.count !== rec.count, total: total };
+  // rose: a number appeared or went up (a number that goes down, or the same number again, brings no new message)
+  return { changed: !old || old.count !== rec.count, rose: (!old && rec.count > 0) || (!!old && rec.count > (old.count || 0)), total: total };
 }
 function onTabTitle(tab) {
   if (!tab || !isFbUrl(tab.url)) return Promise.resolve();
@@ -784,7 +785,8 @@ function onTabTitle(tab) {
       info = null;
     }
     // the page shows a new number but no unread chat (home, Marketplace dashboard...): look into Messenger ourselves
-    if (u.total > 0 && !waBusy.has(tab.id) && info && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) waSweep(true).catch(() => {});
+    // 6.6.18: only when the number went UP (a new message or notification), not when it goes down or blinks
+    if (u.rose && u.total > 0 && !waBusy.has(tab.id) && info && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) waSweep(true).catch(() => {});
     const msg = Object.assign({ chats: [], rows: [], fbState: "" }, info || {}, { type: "count", ownTab: waBusy.has(tab.id) });
     msg.count = u.total;
     lastTitleReport = Date.now();
@@ -822,6 +824,9 @@ async function refreshSleeping(tabs) {
   const st = await tabState();
   await rqEnsure();
   const now = Date.now();
+  // 6.6.18: the only routine refresh is one safety refresh per tab per hour (rq.js), in the sequence laptop 01, 02 ... 25; a tab that stops giving
+  // data (asleep / unloaded / its helper is dead) is woken at once. The 5-minute "refresh every tab" mode is gone.
+  const routine = await rqRoutineOn();
   let first = null;
   let changed = false;
   for (const t of tabs) {
@@ -832,7 +837,7 @@ async function refreshSleeping(tabs) {
     }
     if (mmIsAdUrl(t.url, true)) continue; // an ad is made or changed (or the Selling page): never touched
     // Smart refresh: Chrome has unloaded the tab (it is not running at all): wake it, but not again and again
-    if (sm.smart && t.discarded) {
+    if ((sm.smart || !routine) && t.discarded) {
       if (!isFbUrl(t.url) || waBusy.size || rqHas(t.id)) continue;
       // (a tab that is only seen here is not stored unless it is woken: when somebody opens it later it starts its own cycle)
       const old = st[t.id];
@@ -853,7 +858,7 @@ async function refreshSleeping(tabs) {
     }
     if ((focused && t.active) || waBusy.size) continue; // nothing is reloaded while a reply is going out
     let rec = st[t.id];
-    if (sm.smart) {
+    if (sm.smart || !routine) {
       // A tab seen for the first time (Chrome started, or this extension was updated; the title watcher has usually made its record a
       // moment earlier): its first safety refresh is somewhere inside the cycle, by this laptop's number and this profile, so that
       // nothing refreshes together. No early refresh after 90 seconds or 5 minutes any more.
@@ -876,10 +881,10 @@ async function refreshSleeping(tabs) {
       changed = true;
     }
     if (rqHas(t.id)) continue; // already waiting for its turn
-    if (sm.smart && smartPingable(t.url) && (await smartLook(t, rec, now))) changed = true; // asleep? (a local question to the page, no internet)
+    if ((sm.smart || !routine) && smartPingable(t.url) && (await smartLook(t, rec, now))) changed = true; // asleep? (a local question to the page, no internet)
     if (rqHas(t.id)) continue;
     const last = Math.max(rec.at || 0, rec.reloadAt || 0);
-    if (now - last >= cycle) {
+    if (routine && now - last >= cycle) {
       // looked at again now: the tab may have become an ad page, may hold typed text or may just have been used (and once more right before the reload)
       if (!(await mmTabSafeToReload(t.id, true))) continue; // tried again at the next minute
       await rqEnqueue(t.id, "sleep", { selling: true });
@@ -970,6 +975,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "beat") beat().catch((e) => console.error(e));
   if (alarm.name === "beat") updTick().catch(() => {});
   if (alarm.name === "beat") healTick().catch(() => {});
+  if (alarm.name === "beat") zmSweep().catch(() => {});
+  if (alarm.name === "beat") waOwnClean().then(() => waSpareMessenger()).catch(() => {});
   if (alarm.name === "wapoll") waPoll().catch(() => {});
   if (alarm.name === "fu-check") serial(() => fuCheck()).catch(() => {});
 });

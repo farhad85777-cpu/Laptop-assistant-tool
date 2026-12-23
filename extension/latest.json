@@ -1,13 +1,13 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.16",
-  "built": "2026-12-23T04:56:47Z",
+  "version": "6.6.24",
+  "built": "2026-12-23T13:49:58Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "25bd5362379eb94dd974f7bc45425f3cf299888d2fa25acb274facccb93f56d8",
-      "size": 43590
+      "sha256": "dc6c490b1c2af0ae516af627e67ec5b6baf822233d95bb8571f7d333a4bb14c9",
+      "size": 44409
     },
     {
       "path": "content.js",
@@ -26,8 +26,8 @@
     },
     {
       "path": "healpage.js",
-      "sha256": "1566e4461358f6918e8a8090b1fc789ed8fd21c176a78d7d0136ef2f3288a1f6",
-      "size": 3529
+      "sha256": "ee3186ab0f6693665a9b1f2acf4c1773e8b4db13fdcc7d46a6135050c3c53e27",
+      "size": 3685
     },
     {
       "path": "icons/icon128.png",
@@ -81,7 +81,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "d6876967b0fe4e0cd18ee0a0f21ac3237debba742fcd2ac9f36911a1f3c0949e",
+      "sha256": "d1f470745025883258d9b0fb90ec5f5ef67144308eec89b0fb7a38b047140a18",
       "size": 1468
     },
     {
@@ -91,13 +91,13 @@
     },
     {
       "path": "options.html",
-      "sha256": "922fd3fb7b9ed692cfa5b70ac1f8adde82af1e77faf7058c7370645dd36ab6da",
-      "size": 10345
+      "sha256": "1bb7f8315a901f44284fe102afc4c6440f807288f996e30e69d3d447ad8e39a1",
+      "size": 15595
     },
     {
       "path": "options.js",
-      "sha256": "e8db4c02fa56d411e0e879d832f0fed1e86e2c0ce69356c923fd565262feb22e",
-      "size": 13241
+      "sha256": "d823f27a64269be1d0d3d73f27bae5b5aa52f89299409a06ccd63b36f7d3e8d0",
+      "size": 17457
     },
     {
       "path": "popup.css",
@@ -121,17 +121,17 @@
     },
     {
       "path": "reply.js",
-      "sha256": "6c561fce02d06540eb32bcb077c2e1674eb9519622bb13f6562a13e37364b069",
-      "size": 41999
+      "sha256": "974634fd986f0ff891b3bf7e49ac50326d9cfdc1078c43133dda5698de813edc",
+      "size": 43202
     },
     {
       "path": "rq.js",
-      "sha256": "64aef7e3ae9496f3acf86dad2eb53f40446c75ef5c81a7ab3ba82f6a63797d70",
-      "size": 19950
+      "sha256": "807d0763fa1ee08800b99342fd1593874916dcda8e9e2537083a286dad97c9ec",
+      "size": 21275
     },
     {
-      "path": "sw-6.6.16.js",
-      "sha256": "1bac03b4356fd38f7fc4ebdcfa9689806e03d66f2370b3db1c60d3d2563bb060",
+      "path": "sw-6.6.24.js",
+      "sha256": "c06d43188033647266a13fb9e4fae81f7bd8058d74605069ef87db7858a85250",
       "size": 263
     },
     {
@@ -151,18 +151,23 @@
     },
     {
       "path": "wa.js",
-      "sha256": "17b5e1db8df7fe4f3ef839d5fcc533a5850087236f2072a2f2e85647b496d147",
-      "size": 33978
+      "sha256": "d6af56a5f7f10b20cad039c2e21e7913b87a41d6ae327297bcaa400200777b1e",
+      "size": 57316
     },
     {
       "path": "wasend.js",
-      "sha256": "10ba6ab418f8de63ec87ff9d4e51022d7ddf2ff2f4b47751fc291c540c4b6800",
-      "size": 11771
+      "sha256": "29c8207a144a4d3e1f6bc9ea1d4e209efbe8490a8887258538300085844f5541",
+      "size": 11814
+    },
+    {
+      "path": "zoom.js",
+      "sha256": "9c1963d1f59fa16632283bd6bbe1622adbfe102a8a91b819407c197ec95ab9b1",
+      "size": 5264
     }
   ],
   "keep": [
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.16: a new tab, and a Chrome profile with no Facebook tab, open the Marketplace Selling dashboard again (as before 6.6.13)"
+  "note": "6.6.24: open chat of a known Marketplace customer is never dropped, skip without at applied once"
 }

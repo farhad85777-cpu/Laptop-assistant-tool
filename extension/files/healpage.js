@@ -61,6 +61,7 @@
     if (alive()) return;
     if (onAdPage()) return; // an ad is being filled in
     if (Date.now() - lastInput < QUIET_MS || draft()) return;
+    if (document.visibilityState === "visible") return; // 6.6.17: a page that somebody can see is never refreshed from inside; it waits until it is hidden
     if (!allowed()) return;
     location.reload();
   }, CHECK_MS);

@@ -210,7 +210,7 @@ $("check").addEventListener("click", () => {
 
 // ---- 6.6.0: smart refresh switch, safety minutes, and how many refreshes there were today ----
 async function loadSmart() {
-  const s = await chrome.storage.local.get(["smartRefresh", "safetyMin", "mmCentral", "mmRefStats", "waPriceStats", "quietVideo", "mmQuietStats", "newTabDash", "ntUrl", "ntStats", "ntLast", "ntLog"]);
+  const s = await chrome.storage.local.get(["smartRefresh", "safetyMin", "mmCentral", "mmRefStats", "waPriceStats", "quietVideo", "mmQuietStats", "newTabDash", "ntUrl", "ntStats", "ntLast", "ntLog", "legacyRefresh", "waBgSendOn", "waBgStats", "waBgSend", "rhAutoOpen", "waCloseSpare", "waOwnStats", "waShowId", "waIdSeen", "pageZoom", "pageZoomPct", "zmStats", "waSkipOn", "waSkipStats", "waMpOnly"]);
   const c = s.mmCentral || {};
   const cs = typeof c.smartRefresh === "boolean";
   const cm = Number(c.safetyMin) > 0;
@@ -228,9 +228,29 @@ async function loadSmart() {
   const lg = Array.isArray(s.ntLog) ? s.ntLog.slice(-4).reverse() : [];
   const nl = lg.length ? " Last looks: " + lg.map((x) => ago(x.at) + " - " + x.what + ": " + x.result).join(" | ") : "";
   $("newtabstats").textContent = (ns.n ? "Today: " + ns.n + " new tab" + (ns.n === 1 ? "" : "s") + " sent to the start page" : "No new tab sent to the start page yet today") + (nl ? "." + nl : "");
+  if (document.activeElement !== $("bgsend")) $("bgsend").checked = s.waBgSendOn !== false;
+  const bs = s.waBgStats && s.waBgStats.d === new Date().toISOString().slice(0, 10) ? s.waBgStats : {};
+  const bo = s.waBgSend && s.waBgSend.off && s.waBgSend.off > Date.now() ? " (the background try is switched off here until " + new Date(s.waBgSend.off).toLocaleTimeString() + ")" : "";
+  $("bgsendstats").textContent = (bs.bg || bs.front || bs.lost ? "Today: " + (bs.bg || 0) + " reply typed quietly in the background, " + (bs.front || 0) + " needed a tab in front, " + (bs.lost || 0) + " not sent (chat not found)" : "No reply sent from WhatsApp yet today") + bo;
+  if (document.activeElement !== $("rhauto")) $("rhauto").checked = s.rhAutoOpen === true;
+  if (document.activeElement !== $("spare")) $("spare").checked = s.waCloseSpare !== false;
+  const os = s.waOwnStats && s.waOwnStats.d === new Date().toISOString().slice(0, 10) ? s.waOwnStats : {};
+  $("sparestats").textContent = os.own || os.spare ? "Today: " + (os.own || 0) + " forgotten tab" + (os.own === 1 ? "" : "s") + " of the extension closed, " + (os.spare || 0) + " spare Messenger tab" + (os.spare === 1 ? "" : "s") + " closed" : "No forgotten tab found yet today";
+  if (document.activeElement !== $("wskip")) $("wskip").checked = s.waSkipOn !== false;
+  const ws = s.waSkipStats && s.waSkipStats.d === new Date().toISOString().slice(0, 10) ? s.waSkipStats : {};
+  $("wskipstats").textContent = ws.n ? "Today: " + ws.n + " skipped chat" + (ws.n === 1 ? "" : "s") + " (no more reminders for them)" : "Nothing skipped in WhatsApp yet today";
+  if (document.activeElement !== $("mponly")) $("mponly").checked = s.waMpOnly !== false;
+  if (document.activeElement !== $("waid")) $("waid").checked = s.waShowId !== false;
+  $("waidstate").textContent = Number(s.waIdSeen) > 0 ? "This profile's ID number: " + Number(s.waIdSeen) + (s.waShowId === false ? " (switched off: not written in the messages)" : "") : "No ID number chosen for this profile yet (Ads Library > Settings): nothing is added to the messages.";
+  if (document.activeElement !== $("zoom")) $("zoom").checked = s.pageZoom !== false;
+  if (document.activeElement !== $("zoomPct")) $("zoomPct").value = Number(s.pageZoomPct) >= 25 && Number(s.pageZoomPct) <= 200 ? Math.round(Number(s.pageZoomPct)) : 80;
+  $("zoomPct").disabled = !$("zoom").checked;
+  const zs = s.zmStats && s.zmStats.d === new Date().toISOString().slice(0, 10) ? s.zmStats : {};
+  $("zoomstats").textContent = zs.n ? "Today: the page size was set on " + zs.n + " tab" + (zs.n === 1 ? "" : "s") : "No tab needed a new page size yet today";
   $("smart").disabled = cs;
-  $("safetyMin").disabled = cm || !$("smart").checked;
-  $("smartnote").textContent = cs || cm ? "Set by the Laptop Assistant for this laptop." : $("smart").checked ? "One quiet refresh per tab in this time, spread over the whole period." : "Smart refresh is off: every tab is refreshed every 5 minutes.";
+  // 6.6.18: the safety refresh is once an hour, always (the old shorter times only come back with the hidden legacyRefresh switch)
+  if (s.legacyRefresh !== true) { $("safetyMin").value = 60; $("safetyMin").disabled = true; } else $("safetyMin").disabled = cm || !$("smart").checked;
+  $("smartnote").textContent = "6.6.24: one safety refresh per tab per hour, in the order laptop 01, 02 ... 25 (never together). A tab that stops giving data is refreshed at once.";
   const ps = s.waPriceStats && s.waPriceStats.d === new Date().toISOString().slice(0, 10) ? s.waPriceStats : {};
   const pn = (ps.bg || 0) + (ps.front || 0) + (ps.none || 0) + (ps.skip || 0);
   $("waprices").textContent = pn
@@ -244,6 +264,39 @@ async function loadSmart() {
 }
 $("smart").addEventListener("change", async () => {
   await chrome.storage.local.set({ smartRefresh: $("smart").checked });
+  loadSmart();
+});
+$("bgsend").addEventListener("change", async () => {
+  await chrome.storage.local.set({ waBgSendOn: $("bgsend").checked, waBgSend: { fails: 0, off: 0 } });
+  loadSmart();
+});
+$("rhauto").addEventListener("change", async () => {
+  await chrome.storage.local.set({ rhAutoOpen: $("rhauto").checked });
+  loadSmart();
+});
+$("spare").addEventListener("change", async () => {
+  await chrome.storage.local.set({ waCloseSpare: $("spare").checked });
+  loadSmart();
+});
+$("wskip").addEventListener("change", async () => {
+  await chrome.storage.local.set({ waSkipOn: $("wskip").checked });
+  loadSmart();
+});
+$("mponly").addEventListener("change", async () => {
+  await chrome.storage.local.set({ waMpOnly: $("mponly").checked });
+  loadSmart();
+});
+$("waid").addEventListener("change", async () => {
+  await chrome.storage.local.set({ waShowId: $("waid").checked });
+  loadSmart();
+});
+$("zoom").addEventListener("change", async () => {
+  await chrome.storage.local.set({ pageZoom: $("zoom").checked });
+  loadSmart();
+});
+$("zoomPct").addEventListener("change", async () => {
+  const v = Math.round(Number($("zoomPct").value));
+  await chrome.storage.local.set({ pageZoomPct: v >= 25 && v <= 200 ? v : 80 });
   loadSmart();
 });
 $("quiet").addEventListener("change", async () => {

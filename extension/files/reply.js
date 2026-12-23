@@ -83,7 +83,11 @@
   let host = null, root = null, ui = {};
   let cur = null; // the chat being helped: { box, composer, name, first, item, price, size, fuel, kva, url, lastIn }
   let lastKey = "";
-  let collapsed = false;
+  // 6.6.21: the helper is NOT open when a customer's chat is opened: only the small "Reply helper" button shows, at the side. It opens when it is
+  // clicked (and stays open for that customer). The tick "Open the Reply helper by itself" on the status page brings the old behaviour back.
+  let collapsed = true;
+  let autoOpen = false;
+  let openNext = false; // a follow-up reminder asked for the panel
   let want = {};
 
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
@@ -363,10 +367,21 @@
     }
   }
   try {
-    chrome.storage.local.get(["mmPosReply"], (s) => {
+    chrome.storage.local.get(["mmPosReply", "rhAutoOpen"], (s) => {
       if (s && s.mmPosReply && !userPos) {
         userPos = s.mmPosReply;
         if (cur && !dragging) paint();
+      }
+      autoOpen = !!(s && s.rhAutoOpen === true);
+      if (autoOpen && !cur) collapsed = false;
+    });
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area === "local" && ch && ch.rhAutoOpen) {
+        autoOpen = ch.rhAutoOpen.newValue === true;
+        if (autoOpen) {
+          collapsed = false;
+          if (cur && !dragging) paint();
+        }
       }
     });
   } catch (e) {
@@ -542,12 +557,15 @@
         paint();
       };
       root.appendChild(pill);
-      pill.title = "Drag to move";
+      pill.title = "Click to open. Drag to move.";
       if (userPos) putAt(pill, userPos.x, userPos.y);
       else {
+        // 6.6.21: far at the right edge, just above the message box line: it never sits on Messenger's own buttons or on the box
         const r = cur.composer.getBoundingClientRect();
-        pill.style.left = Math.max(8, Math.round(r.left - 140)) + "px";
-        pill.style.bottom = Math.max(8, Math.round(window.innerHeight - r.bottom)) + "px";
+        pill.style.left = "auto";
+        pill.style.top = "auto";
+        pill.style.right = "10px";
+        pill.style.bottom = Math.max(8, Math.round(window.innerHeight - r.top + 14)) + "px";
       }
       dragify(pill, pill, 0, () => (dragging = true), dragEnd, true);
       return;
@@ -696,6 +714,9 @@
     const keepPrice = cur && cur.name === c.name && ui.price ? ui.price.value : null;
     sig = s;
     want = (w && w.want) || {};
+    // a different customer's chat: the helper starts closed again (unless it was asked for by a reminder or the tick is on)
+    if (!autoOpen && (!before || before.name !== c.name)) collapsed = !openNext;
+    openNext = false;
     cur = c;
     paint();
     if (keepName !== null && ui.name) ui.name.value = keepName;
@@ -725,6 +746,7 @@
     chrome.runtime.onMessage.addListener((msg) => {
       if (msg && msg.type === "rhFollowup") {
         collapsed = false;
+        openNext = true;
         setTimeout(async () => {
           await refresh(true);
           if (cur && cur.name.toLowerCase() === String(msg.name || "").toLowerCase()) insert("followup");

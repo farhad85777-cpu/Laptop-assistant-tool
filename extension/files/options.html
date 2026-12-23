@@ -92,6 +92,74 @@
         </div>
       </div>
       <div class="row">
+        <div class="k">Reply typing</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="bgsend" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Type the replies you send from WhatsApp in a background tab first <small id="bgsendnote">The customer's chat is opened in a tab that stays in the background, so nothing comes in front of you in any Chrome profile. Only when the background tab cannot find the chat, a tab in front is used after a pause in your work (as before). If that is needed three times in a row in this profile, the background try is switched off here for 12 hours.</small></span>
+          </label>
+          <small id="bgsendstats"></small>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">Reply helper</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="rhauto" type="checkbox" style="width:auto;margin-top:4px">
+            <span>Open the Reply helper by itself when a customer's chat is opened <small id="rhautonote">Off (default): only the small "Reply helper" button shows, at the right edge just above the message box. Click it to open the helper; drag it anywhere you like (the place is remembered). On: the helper opens by itself like before.</small></span>
+          </label>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">Forgotten tabs</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="spare" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Close forgotten Messenger tabs <small id="sparenote">The tabs this extension opens by itself (to read Messenger, look up a price or type a reply) are always closed again; one that was forgotten is closed within a minute. If a profile has two or more Messenger tabs, the one used last stays and the others that nobody touched for 30 minutes (no typed text) are closed.</small></span>
+          </label>
+          <small id="sparestats"></small>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">Skip in WhatsApp</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="wskip" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>A chat skipped in the WhatsApp program is not repeated <small id="wskipnote">When you press Skip in the WhatsApp program, that customer's message is not sent again and gets no more reminders (not after the internet comes back, not after 12 hours). When the customer writes something new, it comes as usual. Needs the matching Skip signal from the WhatsApp program.</small></span>
+          </label>
+          <small id="wskipstats"></small>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">Only Marketplace</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="mponly" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Only Marketplace chats go to WhatsApp <small id="mponote">A chat with no item (a group, Pinterest or another Facebook notification, a page) is not a customer and is not sent, whatever its name. Chats that were left out are listed in the log below ("Not a Marketplace chat..."). Switch off to send every chat that is not a group.</small></span>
+          </label>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">ID on WhatsApp</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="waid" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Write this profile's ID number in every customer message sent to WhatsApp <small id="waidnote">The ID number is the one chosen for this Chrome profile in the Ads Library (Settings). The WhatsApp message then starts its product line with "ID 5". Nothing is added while no ID number is chosen.</small></span>
+          </label>
+          <small id="waidstate"></small>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">Page size</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="zoom" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Set the page size (zoom) of Facebook pages to <input id="zoomPct" type="number" min="25" max="200" step="5" value="80" style="width:70px;margin:0 4px"> % <small id="zoomnote">Every time Chrome is opened (and when this extension is loaded or updated) all Facebook and Messenger tabs of this Chrome profile get this size, so every profile looks the same. The page is not reloaded. A size you pick by hand afterwards stays until Chrome is opened again.</small></span>
+          </label>
+          <small id="zoomstats"></small>
+        </div>
+      </div>
+      <div class="row">
         <div class="k">Videos</div>
         <div class="v">
           <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
