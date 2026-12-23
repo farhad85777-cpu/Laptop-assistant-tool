@@ -14,9 +14,9 @@ const { createUpdater, cmpVer } = require('./updater');
 
 const VERSION = (() => {
   try {
-    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.6.0';
+    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.7.0';
   } catch (e) {
-    return '1.6.0';
+    return '1.7.0';
   }
 })();
 const UPDATE_URL = 'https://raw.githubusercontent.com/farhad85777-cpu/laptop-assistant-tool/main/whatsapp/';
@@ -249,7 +249,7 @@ function createBridge(opts) {
   // Sending the backups what changed. The whole book of messages is some hundreds of KB, and it used to go to every
   // backup laptop after every change. Now only the entries that changed since the last good push go (a few KB), packed
   // small, and the whole state follows only every 5 minutes and when a laptop is met for the first time.
-  const COLLS = ['tickets', 'jobs', 'seen', 'done', 'out', 'waMap', 'notes', 'ids', 'skips', 'skipped'];
+  const COLLS = ['tickets', 'jobs', 'seen', 'done', 'out', 'waMap', 'notes', 'ids', 'skips', 'skipped', 'del'];
   const sent = new Map(); // peer id -> { sig: {collection: Map(key -> text)}, fullAt }
   let pushing = false;
   let pushAgain = false;
@@ -572,6 +572,16 @@ function createBridge(opts) {
       save();
       return { ok };
     }
+    if (a.action === 'delete') {
+      const items = (Array.isArray(a.items) ? a.items : []).slice(0, 500).map((x) => ({ key: String((x && x.key) || '').slice(0, 200), at: x && x.at != null ? Number(x.at) : null }));
+      const r = relay.deleteThreads(items);
+      if (r.deleted) {
+        note(r.deleted + (r.deleted === 1 ? ' chat' : ' chats') + ' deleted from a window' + (r.busy || r.fresh ? ' (' + (r.busy + r.fresh) + ' kept)' : ''));
+        log('window delete: ' + r.deleted + ' chats, ' + r.tickets + ' tickets, kept ' + r.busy + ' busy + ' + r.fresh + ' new');
+      }
+      save();
+      return r;
+    }
     if (a.action === 'mute') {
       const ok = relay.setMuted(a.code, !!a.on);
       if (ok) note((a.on ? 'Reminders stopped' : 'Reminders resumed') + ' for #' + a.code + ' from a window');
@@ -785,6 +795,13 @@ function createBridge(opts) {
         return reply(res, 200, await viaChief({ action: 'reply', req: { code, text: String(body.text || ''), force: !!body.force, again: !!body.again, by: ROLE[cfg.rank] } }));
       }
       if (p === '/ui/resend') return reply(res, 200, await viaChief({ action: 'resend', code: Number(body.code), job: String(body.job || '').slice(0, 60), confirm: !!body.confirm, by: ROLE[cfg.rank] }));
+      if (p === '/ui/delete') {
+        const items = (Array.isArray(body.items) ? body.items : []).slice(0, 500).map((x) => ({ key: String((x && x.key) || '').slice(0, 200), at: x && x.at != null && Number.isFinite(Number(x.at)) ? Number(x.at) : null })).filter((x) => x.key);
+        if (!items.length) return reply(res, 200, { ok: false, error: 'none' });
+        const r = await viaChief({ action: 'delete', items });
+        if (r && r.ok) { uiRev++; }
+        return reply(res, 200, r);
+      }
       if (p === '/ui/mute') return reply(res, 200, await viaChief({ action: 'mute', code: Number(body.code), on: !!body.on }));
       if (p === '/ui/read') {
         const key = String(body.key || '').slice(0, 200);
@@ -897,7 +914,9 @@ function createBridge(opts) {
       const b = await readBody(req);
       if (!active) return reply(res, 409, { ok: false, standby: true });
       const result = doWindow(b);
-      return reply(res, 200, { ok: true, result, state: pick(b.action === 'mute' || b.action === 'resend' ? b.code : (b.req || {}).code) });
+      // a delete hands back the list of deleted ticket numbers, so a backup laptop drops the chats at once
+      const st = b.action === 'delete' ? { tickets: {}, jobs: {}, del: relay.state.del, u: relay.state.u } : pick(b.action === 'mute' || b.action === 'resend' ? b.code : (b.req || {}).code);
+      return reply(res, 200, { ok: true, result, state: st });
     }
     if (p === '/wa/sync' && req.method === 'POST') {
       const body = await readBody(req);

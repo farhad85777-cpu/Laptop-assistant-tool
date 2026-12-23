@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.6.0",
-  "built": "2026-12-23T18:37:49Z",
+  "version": "1.7.0",
+  "built": "2026-12-23T20:16:22Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "cb1d9a30bc4ab8a397f39b7d786bb82aca0b816077eefc35d7c822017d75f6a5",
+      "sha256": "bb7320d831e7a151aa901c35e7326c752fa2ef5024f30768c42319b8bed171ed",
       "size": 6
     },
     {
@@ -16,8 +16,8 @@
     },
     {
       "path": "core.js",
-      "sha256": "85bb2374fff9c368a202039ed7c5b788f6498f99ea729480ee899424dca79f3f",
-      "size": 48893
+      "sha256": "b07741b0a97a429ed6ba1e2425bac220eb90f0064e0bbec53492417a285c1369",
+      "size": 52924
     },
     {
       "path": "fonts/inter-latin-400-normal.woff2",
@@ -76,8 +76,8 @@
     },
     {
       "path": "page.html",
-      "sha256": "027c84a8a39f3150e23ad4120949a11505095db398e2e0095c9541a27d9a510b",
-      "size": 146240
+      "sha256": "1dd7021c02cabb6bfaf81bcbb3a5a794b001789c65c2b44653b1e4938753f675",
+      "size": 152428
     },
     {
       "path": "replies.json",
@@ -86,8 +86,8 @@
     },
     {
       "path": "server.js",
-      "sha256": "89fa5974e0104744b862afa280f2935abd6ec1029b6ba7bfe2e54e745be32975",
-      "size": 46507
+      "sha256": "09f33e3e5ccbe1fa512232c67a56dbff4c376253d2b014a71fecd8b3f357de9a",
+      "size": 47853
     },
     {
       "path": "sounds.js",
@@ -109,5 +109,5 @@
     "defaults.json"
   ],
   "delete": [],
-  "note": "Green Keys look: raised keycap buttons, dark LCD tiles, light and dark. Look only, messages work the same."
+  "note": "Blue Keys look and Delete (one by one and Clear all) for chats"
 }

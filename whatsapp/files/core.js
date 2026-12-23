@@ -86,14 +86,14 @@ const where = (t) => [t.laptop, idTag(t)].filter(Boolean).join(' \u00b7 ');
 const threadKey = (t) => [t.laptop || '', t.profile || '', String(t.name || t.url || '').toLowerCase()].join('|');
 
 function freshState() {
-  return { next: 1, tickets: {}, jobs: {}, seen: {}, done: {}, out: {}, waMap: {}, notes: {}, ids: {}, skips: {}, skipped: {}, u: 0 };
+  return { next: 1, tickets: {}, jobs: {}, seen: {}, done: {}, out: {}, waMap: {}, notes: {}, ids: {}, skips: {}, skipped: {}, del: {}, u: 0 };
 }
 
 class Relay {
   constructor(opts = {}) {
     this.now = opts.now || (() => Date.now());
     this.state = Object.assign(freshState(), opts.state || {});
-    for (const k of ['ids', 'skips', 'skipped']) if (!this.state[k] || typeof this.state[k] !== 'object') this.state[k] = {};
+    for (const k of ['ids', 'skips', 'skipped', 'del']) if (!this.state[k] || typeof this.state[k] !== 'object') this.state[k] = {};
     this.idsPruned = 0;
     this.onChange = opts.onChange || (() => {});
     this.statusText = opts.statusText || (() => 'Chal raha hai.');
@@ -181,7 +181,7 @@ class Relay {
     const lines = [`\u23F0 *Reminder #${t.code}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
     if (t.item) lines.push(`\u{1F4E6} ${t.item}`);
     lines.push(`\u{1F4AC} ${t.text}`, '', '_Abhi tak jawab nahi gaya. Jawab: is message ko swipe karke likhein, ya sirf skip likhein_');
-    this.say(lines.join('\n'), t.code, { kind: 'msg' });
+    this.say(lines.join('\n'), t.code, { kind: 'msg', rem: true });
     this.changed();
     return t.code;
   }
@@ -319,6 +319,7 @@ class Relay {
     }
     if (!code) return answer('\u2139\uFE0F Kuch nahi bheja. Customer wale message ko *swipe* karke jawab likhein, ya shuru mein *#number* likhein.');
     const t = this.state.tickets[code];
+    if (!t && this.state.del[code]) return answer(`\u274C #${code}: yeh chat program ki window se delete kar di gayi thi. Kuch nahi gaya.`);
     if (!t) return answer(`\u274C #${code} nahi mila (purana ho gaya). Kuch nahi gaya.`);
     if (!text) return { ignored: true };
     if (/^skip$/i.test(text)) {
@@ -478,6 +479,67 @@ class Relay {
     this.changed();
     return entry;
   }
+  // ---------- delete from the window ----------
+  // items: [{ key, at }] (a plain key also works). `at` is the time of the newest message the window was showing: a chat that got a newer
+  // message since is KEPT, so a message nobody has seen can never be deleted with the list. A chat is also kept while a reply is on its way
+  // to Facebook or its customer message has not reached the owner's WhatsApp yet. Nothing is sent to anybody and the customer is not touched.
+  // The deleted ticket numbers are remembered (state.del) so a backup laptop cannot bring them back; the item ids
+  // stay as they are, so an old message the extension reports again is not shown again, but the customer's next message always comes through. Returns { ok, deleted, busy, fresh, tickets }.
+  deleteThreads(items) {
+    const now = this.now();
+    const want = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      const key = String(typeof it === 'string' ? it : (it && it.key) || '').slice(0, 200);
+      if (!key) continue;
+      const at = typeof it === 'object' && it && it.at != null && Number.isFinite(Number(it.at)) ? Number(it.at) : null;
+      want.set(key, at);
+    }
+    const groups = new Map();
+    for (const t of Object.values(this.state.tickets)) {
+      const k = threadKey(t);
+      if (!want.has(k)) continue;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(t);
+    }
+    const live = new Set();
+    for (const j of Object.values(this.state.jobs)) if (j.status === 'queued' || j.status === 'sending') live.add(j.code);
+    const owing = new Set();
+    for (const o of Object.values(this.state.out)) if (!o.sent && o.kind === 'msg' && !o.rem && o.code) owing.add(o.code);
+    let deleted = 0, busy = 0, fresh = 0, tickets = 0;
+    for (const [key, list] of groups) {
+      const newest = list.reduce((m, x) => Math.max(m, x.at), 0);
+      const at = want.get(key);
+      if (at !== null && newest > at) {
+        fresh++;
+        continue;
+      }
+      if (list.some((x) => live.has(x.code) || owing.has(x.code))) {
+        busy++;
+        continue;
+      }
+      const codes = new Set(list.map((x) => x.code));
+      for (const x of list) {
+        delete this.state.tickets[x.code];
+        this.state.del[x.code] = Math.max(now, x.at);
+        tickets++;
+      }
+      for (const j of Object.values(this.state.jobs)) if (codes.has(j.code)) delete this.state.jobs[j.id];
+      // The customer's next message must come through, even in the very same words as before: the "same words" memory of this customer
+      // is cleared (an empty record with the newest time, so a backup laptop's older copy cannot bring it back). The item ids stay, so the
+      // SAME message that the extension reports twice is still shown only once.
+      for (const x of list) this.state.seen[this.customerKey(x)] = { list: [], at: now };
+      // whatever was still to be told to the owner about this chat (a reminder, a notice) is dropped
+      for (const o of Object.values(this.state.out)) if (!o.sent && codes.has(o.code)) (o.sent = true), (o.deleted = true);
+      deleted++;
+    }
+    if (deleted) this.changed();
+    return { ok: true, deleted, busy, fresh, tickets };
+  }
+  isDeleted(t) {
+    const d = this.state.del[t.code];
+    return !!d && t.at <= d;
+  }
+
   // what the laptop's extension has to be told (the same list is kept for 24 hours)
   skipsFor(installId, laptop, profile) {
     const now = this.now();
@@ -746,6 +808,7 @@ class Relay {
     drop(s.done, (at) => now - at > DAY);
     drop(s.out, (o) => now - o.at > (o.sent ? 2 * 3600e3 : DAY));
     drop(s.waMap, (w) => now - w.at > 3 * DAY);
+    if (s.del) drop(s.del, (at) => now - at > 7 * DAY);
     if (s.notes) drop(s.notes, (n) => now - n.u > 30 * DAY);
     return did;
   }
@@ -979,12 +1042,17 @@ class Relay {
     if (!other || typeof other !== 'object') return;
     const s = this.state;
     const rank = { queued: 0, sending: 1, failed: 2, sent: 3 };
-    for (const [k, t] of Object.entries(other.tickets || {})) if (!s.tickets[k] || t.u > s.tickets[k].u) s.tickets[k] = t;
+    // deleted chats: a ticket number that was deleted on any laptop is gone on every laptop (a ticket made later under the same number is not)
+    if (!s.del) s.del = {};
+    for (const [k, at] of Object.entries(other.del || {})) s.del[k] = Math.max(at, s.del[k] || 0);
+    for (const [k, t] of Object.entries(s.tickets)) if (this.isDeleted(t)) delete s.tickets[k];
+    for (const [k, t] of Object.entries(other.tickets || {})) if (!(t && this.isDeleted(t)) && (!s.tickets[k] || t.u > s.tickets[k].u)) s.tickets[k] = t;
     for (const [k, j] of Object.entries(other.jobs || {})) {
       const mine = s.jobs[k];
       const jn = j.n || 1, mn = mine ? mine.n || 1 : 0;
       if (!mine || jn > mn || (jn === mn && (rank[j.status] > rank[mine.status] || (rank[j.status] === rank[mine.status] && j.u > mine.u)))) s.jobs[k] = j;
     }
+    for (const [k, j] of Object.entries(s.jobs)) if (s.del[j.code] && !s.tickets[j.code]) delete s.jobs[k];
     for (const [k, r] of Object.entries(other.seen || {})) if (!s.seen[k] || r.at > s.seen[k].at) s.seen[k] = r;
     for (const [k, at] of Object.entries(other.done || {})) s.done[k] = Math.max(at, s.done[k] || 0);
     for (const [k, o] of Object.entries(other.out || {})) if (!s.out[k] || (o.sent && !s.out[k].sent)) s.out[k] = o;
