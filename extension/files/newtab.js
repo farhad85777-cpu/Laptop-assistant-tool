@@ -1,5 +1,5 @@
-// 6.6.8 - 6.6.13: a new tab opens the Marketplace Inbox by itself (6.6.8 - 6.6.12: the Selling dashboard).
-// 6.6.13: the start page is the Inbox (it shows the chat list, so no extra Messenger tab has to be opened to read new chats).
+// 6.6.8 - 6.6.16: a new tab opens the Marketplace Selling dashboard by itself.
+// 6.6.13 - 6.6.15 tried the Inbox as the start page; it did not open for the owner, so 6.6.16 is back on the Selling dashboard.
 // The extension looks at a tab the moment YOU open it (Ctrl+T, the + button, a new window) and, if it is Chrome's empty
 // new-tab page, sends it to the start page. At the start of Chrome, and when a new window opens, the same is done for a window
 // whose ONLY tab is empty (the new-tab page, or a plain about:blank page when Chrome is set to start with one).
@@ -9,7 +9,7 @@
 // opened whatever the first page is (a launcher page, a start page of any kind): it replaces an empty page that is alone in its
 // window, or comes as a tab of its own (in front unless the first page is an ordinary website, e.g. a link from another program).
 // Switch: "New tab" on the status page (default on). Imported by background.js (service worker).
-const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/inbox/";
+const NT_DEFAULT_URL = "https://www.facebook.com/marketplace/you/dashboard";
 const NT_BLANK_RE = /^(chrome:\/\/(newtab|new-tab-page|new-tab-page-third-party)(\/|\?|#|$)|chrome-search:\/\/(local-ntp|most-visited)\/|chrome-untrusted:\/\/new-tab-page)/i;
 const NT_FRESH_MS = 4000; // a tab that was created this moment may still be empty and become the new-tab page a moment later
 const ntFresh = new Map(); // tabId -> when it was created

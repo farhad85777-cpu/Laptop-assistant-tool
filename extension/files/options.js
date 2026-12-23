@@ -254,7 +254,7 @@ $("newtab").addEventListener("change", async () => {
   await chrome.storage.local.set({ newTabDash: $("newtab").checked });
   loadSmart();
 });
-// another Facebook address instead of the Inbox (empty = the Marketplace Inbox); anything that is not a Facebook address is ignored
+// another Facebook address instead of the dashboard (empty = the Marketplace Selling dashboard); anything that is not a Facebook address is ignored
 $("ntUrl").addEventListener("change", async () => {
   const v = $("ntUrl").value.trim();
   let ok = false;
