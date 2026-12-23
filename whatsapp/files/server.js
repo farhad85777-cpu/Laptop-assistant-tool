@@ -14,9 +14,9 @@ const { createUpdater, cmpVer } = require('./updater');
 
 const VERSION = (() => {
   try {
-    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.5.3';
+    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.5.5';
   } catch (e) {
-    return '1.5.3';
+    return '1.5.5';
   }
 })();
 const UPDATE_URL = 'https://raw.githubusercontent.com/farhad85777-cpu/laptop-assistant-tool/main/whatsapp/';

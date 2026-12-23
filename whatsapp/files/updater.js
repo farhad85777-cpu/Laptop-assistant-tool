@@ -48,6 +48,14 @@ function walk(dir, base) {
   return out;
 }
 
+// plain words for the owner when the update link cannot be reached
+function friendly(e) {
+  const m = String((e && e.message) || e || '');
+  if (/^http 404/.test(m)) return 'No update is on the update link yet. The old version keeps working.';
+  if ((e && (e.name === 'TimeoutError' || e.name === 'AbortError')) || /fetch failed|timed out|timeout|aborted|ENOTFOUND|ECONN|EAI_AGAIN|network/i.test(m + ' ' + String(e && e.cause && (e.cause.code || e.cause.message || '')))) return 'Cannot reach the update link (is the internet working?). Try again later. The old version keeps working.';
+  return m;
+}
+
 function createUpdater(o) {
   const appDir = o.appDir;
   const dataDir = o.dataDir;
@@ -59,6 +67,7 @@ function createUpdater(o) {
   const doFetch = o.fetch || fetch;
   const pub = o.publicKey || PUBLIC_KEY;
   const version = o.version;
+  const retryMs = o.retryMs || 120e3; // when a message is being sent at the moment of an automatic install, look again soon
   const prevDir = appDir + '.prev';
   const newDir = appDir + '.new';
   const stateFile = path.join(dataDir, 'update-state.json');
@@ -96,6 +105,7 @@ function createUpdater(o) {
   const s = { state: 'idle', error: '', checkedAt: 0, nextAt: 0, latest: null, progress: '' };
   let timer = null;
   let running = false;
+  let postponed = false;
 
   async function get(url, max, ms) {
     const r = await doFetch(url, { signal: AbortSignal.timeout(ms || 20000), cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
@@ -134,6 +144,7 @@ function createUpdater(o) {
     opts = opts || {};
     if (running) return status();
     running = true;
+    postponed = false;
     s.state = 'checking';
     s.error = '';
     try {
@@ -157,11 +168,12 @@ function createUpdater(o) {
         if (!opts.manual && !opts.now && busy()) {
           s.state = 'available';
           s.error = 'waiting for a quiet moment (a message is being sent)';
+          postponed = true;
         } else await install(doc, base, opts.manual ? 'manual' : 'auto');
       }
     } catch (e) {
       s.state = 'error';
-      s.error = e.message;
+      s.error = friendly(e);
       s.checkedAt = Date.now();
       log('update: ' + e.message);
     } finally {
@@ -264,6 +276,7 @@ function createUpdater(o) {
     s.nextAt = Date.now() + ms;
     timer = setTimeout(async () => {
       await check({}).catch(() => {});
+      if (postponed) return schedule(retryMs); // an update is ready: do not wait another few hours because of one busy moment
       const h = Math.max(1, Number(getCfg().updHours) || 5);
       schedule(h * 3600e3 * (0.9 + Math.random() * 0.2));
     }, ms);
@@ -274,7 +287,7 @@ function createUpdater(o) {
     rollback,
     status,
     start(first) {
-      schedule(first === undefined ? 3 * 60e3 + Math.random() * 9 * 60e3 : first);
+      schedule(first === undefined ? 60e3 + Math.random() * 120e3 : first);
     },
     stop() {
       clearTimeout(timer);

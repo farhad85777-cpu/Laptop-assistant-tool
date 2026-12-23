@@ -433,7 +433,7 @@ details.tx2 summary{color:var(--acc)}
 .msg.q{background:#fff}
 .day{background:rgba(255,255,255,.85);border-radius:99px;padding:5px 12px;color:var(--mu)}
 .comp{background:#f6f8f6}
-@media(max-width:1020px){
+@media(max-width:1150px){
   .chatp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
   .chatp>.ch{grid-row:1}.chatp>.info{grid-column:1;grid-row:2;flex-direction:row;flex-wrap:wrap;border-left:0;border-bottom:1px solid var(--line);background:#fff;overflow:visible}
   .chatp>.info:before{display:none}.chatp>.tl{grid-row:3}.chatp>.comp{grid-row:4}
@@ -635,6 +635,32 @@ html[data-theme=dark] .themeb .moon{display:none}
 html[data-theme=light] .tile.red{background:linear-gradient(120deg,#ffeeeb,#fff 85%)}
 html[data-theme=light] .tile.red .v b{color:var(--bad)}
 
+/* ----- readable text: every small text reaches 4.5:1 in light and dark ----- */
+:root{--mu:#546280;--mu2:#566489;--bad:#c42f27;--accg:linear-gradient(135deg,#3b62ea,#2447d6);--out-bg:linear-gradient(135deg,#3b62ea,#2447d6);--ok-ink:#0d6b41}
+.okbox b,.okbox span,.vstate.ok{color:var(--ok-ink)}
+html[data-theme=light] .tag.hot{color:var(--bad)}
+.msg .meta{opacity:1}
+.msg.c .hotm{color:#b42318}
+.msg.o .meta,.msg.a .meta,.msg.o .meta .lb,.msg.a .meta .lb,.msg.o .meta .tm,.msg.a .meta .tm{color:#fff;opacity:1}
+.btn.primary,.tab .cnt,.badge.new{color:#fff}
+html[data-theme=dark]{--mu:#aab6d4;--mu2:#97a5c7;--accg:linear-gradient(135deg,#3a60e4,#3a4fe0);--out-bg:linear-gradient(135deg,#3a60e4,#3a4fe0);--ok-ink:#4fd6a0}
+html[data-theme=dark] .boxes .u{color:var(--acc2)}
+html[data-theme=dark] .msg .hotm{color:#ffa59e}
+html[data-theme=dark] .msg.o .meta,html[data-theme=dark] .msg.a .meta{color:#fff;opacity:1}
+/* ----- small windows: header never overlaps, chat keeps its room ----- */
+.wm{flex:none}
+.top-r{min-width:0}.top-r .pill{min-width:0;max-width:100%;white-space:nowrap}.top-r .pill span{overflow:hidden;text-overflow:ellipsis}
+.ch{flex-wrap:wrap;row-gap:6px}
+.ch>div:not([class]){flex:1 1 190px!important;min-width:150px!important}
+.ch>.avw{flex:none}
+@media(max-width:1150px){.ch{padding:10px 16px;gap:6px 11px}.ch>.avw{transform:scale(.86);transform-origin:left center;margin-right:-6px}.ch .sub{margin-top:1px}.ch h2{font-size:18px}}
+.chatp>.tl{min-height:0}
+@media(max-width:1400px){.top{grid-template-columns:auto minmax(0,1fr) auto}.tabs{justify-self:center}}
+@media(max-width:1180px){.top-r .opt{display:none}}
+@media(max-width:960px){#roleChip.ok,#roleChip.info{display:none}.top{padding:0 14px;gap:10px}}
+@media(max-width:820px){.wm>div:not(.logo){display:none}.tab{padding:6px 12px}}
+@media(max-width:700px){#waPill span{display:none}#waPill{padding:0 9px}}
+@media(max-height:720px){.tiles{display:none}.shell{padding-top:10px}.chatp>.info{padding:8px 12px}.info>.noterow{display:none}}
 </style></head><body>
 <header class="top">
   <div class="wm"><div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ap1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#62dc8c"/><stop offset="1" stop-color="#138a47"/></linearGradient><linearGradient id="ap2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ap1)"/><rect width="64" height="64" rx="15" fill="url(#ap2)"/><path d="M15 20.5h34a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H37l-8 7.5V42.5H15a4 4 0 0 1-4-4v-14a4 4 0 0 1 4-4z" transform="translate(0 -1)" fill="#fff"/><polyline points="22,36 22,25 32,34 42,25 42,36" transform="translate(0 -1)" fill="none" stroke="#138a47" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>Marketplace WhatsApp</b><small>by Hamid</small></div></div>
@@ -675,9 +701,9 @@ html[data-theme=light] .tile.red .v b{color:var(--bad)}
 <section id="v-status" class="view" aria-label="Status"><div class="page"><div class="cols">
   <div>
     <section class="card"><h2>Link the sending WhatsApp</h2><p class="lead">This is the business number the program uses to talk to you. It is linked like WhatsApp Web.</p><div id="linkArea"></div></section>
-    <section class="card" id="updCard"><h2>Program updates</h2><p class="lead">The program looks for a new version by itself. Your WhatsApp link and your messages are never touched by an update.</p>
+    <section class="card" id="updCard"><h2>Program updates</h2><p class="lead">The program looks for a new version by itself. Press Update now to look right away: if a new version is ready it is installed at once. Your WhatsApp link and your messages are never touched by an update.</p>
       <div class="verbox"><div><small>Installed version</small><b id="vNow">-</b></div><div class="vstate" id="vState"></div></div>
-      <div class="act"><button id="uCheck" class="btn" type="button">Check now</button><button id="uNow" class="btn primary" type="button" hidden>Update now</button><button id="uBack" class="btn danger" type="button" hidden>Go back to the old version</button></div>
+      <div class="act"><button id="uNow" class="btn primary" type="button">Update now</button><button id="uBack" class="btn danger" type="button" hidden>Go back to the old version</button></div>
       <div class="sw" style="margin-top:12px"><div class="tx"><b>Install by itself</b><span>A new version is installed automatically at a quiet moment, never while a reply is being sent.</span></div><button class="tg" id="updAuto" role="switch" aria-checked="true" aria-label="Install updates by itself"></button></div>
       <div class="sw"><div class="tx"><b>Look for updates every</b><span id="uNext"></span></div><select class="sel" id="updHrs" aria-label="Hours between update checks"></select></div>
       <h3>Last versions</h3><ul class="rows" id="uHist"></ul>
@@ -1228,8 +1254,7 @@ function drawUpdate(u) {
   else if (u.state === 'error') line('bad', 'Could not update', u.error || 'Try again later. The old version keeps working.');
   else if (u.available) line('wait', 'Version ' + u.latest.version + ' is available', u.latest.note || (u.auto ? 'It will be installed by itself at a quiet moment.' : 'Press Update now.'));
   else line('ok', 'You have the newest version', u.checkedAt ? 'Last checked ' + dtime(u.checkedAt) : 'Not checked yet.');
-  $('uNow').hidden = !u.available || working; $('uNow').disabled = working;
-  $('uCheck').disabled = working;
+  $('uNow').disabled = working; $('uNow').textContent = working ? 'Working...' : 'Update now';
   $('uBack').hidden = !u.canRollback || working; $('uBack').textContent = 'Go back to ' + (u.prevVersion || 'the old version');
   $('updAuto').setAttribute('aria-checked', String(!!u.auto));
   const sel = $('updHrs'); const opts = [1, 2, 3, 5, 8, 12, 24]; if (!opts.includes(u.hours)) opts.push(u.hours); opts.sort((a, b) => a - b);
@@ -1241,8 +1266,7 @@ function drawUpdate(u) {
   if (working) { clearTimeout(updPoll); updPoll = setTimeout(loadUpdate, 1500); }
 }
 async function loadUpdate() { try { drawUpdate(await getJ('/ui/update')); } catch (e) { /* the program may be restarting */ clearTimeout(updPoll); updPoll = setTimeout(loadUpdate, 2500); } }
-$('uCheck').onclick = async () => { $('uCheck').disabled = true; try { drawUpdate(Object.assign({}, U || {}, { state: 'checking' })); const r = await post('/ui/update/check'); await loadUpdate(); if (r.state === 'current') toast('You already have the newest version.'); } catch (e) { toast('Could not look for updates.'); } loadUpdate(); };
-$('uNow').onclick = async () => { $('uNow').disabled = true; drawUpdate(Object.assign({}, U || {}, { state: 'installing', progress: 'Starting...' })); try { await post('/ui/update/now'); } catch (e) { /* it restarts */ } loadUpdate(); };
+$('uNow').onclick = async () => { $('uNow').disabled = true; drawUpdate(Object.assign({}, U || {}, { state: 'checking' })); try { const r = await post('/ui/update/now'); if (r && r.state === 'current') toast('You already have the newest version.'); else if (r && r.state === 'error') toast('Could not update: ' + (r.error || 'try again later')); } catch (e) { /* the program restarts after installing */ } loadUpdate(); };
 $('uBack').onclick = () => { $('dlg2t').textContent = 'The program goes back to version ' + ((U && U.prevVersion) || 'the old one') + '. Your WhatsApp link and messages stay as they are. That version will not be installed again by itself.'; $('dlg2').showModal(); };
 $('d2no').onclick = () => $('dlg2').close();
 $('d2yes').onclick = async () => { $('dlg2').close(); try { const r = await post('/ui/update/rollback'); toast(r.ok ? 'Going back. The program restarts now.' : 'Could not go back: ' + (r.error || 'unknown error')); } catch (e) { /* it restarts */ } loadUpdate(); };
@@ -1309,7 +1333,7 @@ function drawSettings(force) {
     box.replaceChildren(...kinds.map((k) => {
       const w = el('div', 'ti'); const h = el('div', 'h2'); h.appendChild(el('span', '', LB[k] || k)); if (S.texts[k].mine) h.appendChild(el('em', '', 'Your text'));
       const rs2 = el('button', '', 'Reset'); rs2.type = 'button'; rs2.onclick = () => { ta.value = S.texts[k].def; }; h.appendChild(rs2); w.appendChild(h);
-      const ta = el('textarea', 't'); ta.dataset.k = k; ta.maxLength = 900; ta.value = S.texts[k].now; w.appendChild(ta); return w;
+      const ta = el('textarea', 't'); ta.dataset.k = k; ta.setAttribute('aria-label', 'Automatic reply text: ' + (LB[k] || k)); ta.maxLength = 900; ta.value = S.texts[k].now; w.appendChild(ta); return w;
     }));
   }
 }

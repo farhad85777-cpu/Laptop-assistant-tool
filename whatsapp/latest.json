@@ -1,13 +1,13 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.5.3",
-  "built": "2026-12-23T16:15:50Z",
+  "version": "1.5.5",
+  "built": "2026-12-23T17:44:54Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "cb15f694f3edd9a5af95a4db2f10b1bedbf88332acff2c170b95daf41bd14362",
-      "size": 5
+      "sha256": "04c93b7e7635a43d0cb6d097f9af0a72a9973041d11847e521cc682f1668c605",
+      "size": 6
     },
     {
       "path": "autoreply.js",
@@ -71,8 +71,8 @@
     },
     {
       "path": "page.html",
-      "sha256": "de150eb4e067bd912e419d37e4b22d27ff2749930532039a7cf86dca93521a2b",
-      "size": 131228
+      "sha256": "7c5b857c90b5f335419e82f506186314518fe210bcb52df021db272e783de841",
+      "size": 133155
     },
     {
       "path": "replies.json",
@@ -81,7 +81,7 @@
     },
     {
       "path": "server.js",
-      "sha256": "f5c1b6f0dd4d368461524606aae44055b029a527dd513b5cdbd1c507c087c530",
+      "sha256": "322e7c4424220f1ec050e245a4ea510f2c78888d294dcdf442209575c53f2e88",
       "size": 46507
     },
     {
@@ -91,8 +91,8 @@
     },
     {
       "path": "updater.js",
-      "sha256": "8b0b953b17edb1ffbe7e87022100d223e00c903e371e25a300f8ad9583e76eec",
-      "size": 12139
+      "sha256": "20a64676e7f55665ce18a2125b6e4029baa933fab280ca21439eb19f03388db6",
+      "size": 13065
     },
     {
       "path": "whatsapp.js",
@@ -103,9 +103,6 @@
   "keep": [
     "defaults.json"
   ],
-  "delete": [
-    "fonts/plus-jakarta-sans-latin-700-normal.woff2",
-    "fonts/plus-jakarta-sans-latin-800-normal.woff2"
-  ],
-  "note": "New Porcelain Blue look with Light, Dark and Auto mode; Laptops online tile"
+  "delete": [],
+  "note": "Update now button works in one click; retries soon when busy; clearer update errors; readable text and small-window fixes"
 }
