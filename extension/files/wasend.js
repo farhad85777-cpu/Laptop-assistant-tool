@@ -84,30 +84,6 @@
     if (el) el.click();
     return !!el;
   }
-  // the search box of Messenger (never the one of Facebook's top bar): the customer's name is typed in, the chat then shows in the list
-  function searchBox() {
-    return (
-      Array.from(document.querySelectorAll('input[type="search"], input[type="text"], input:not([type]), [role="searchbox"], [role="combobox"]')).find(
-        (e) => visible(e) && !e.closest('[role="banner"]') && /messenger/i.test((e.getAttribute("aria-label") || "") + " " + (e.getAttribute("placeholder") || ""))
-      ) || null
-    );
-  }
-  function searchFor(name) {
-    const box = searchBox();
-    if (!box || !name) return false;
-    try {
-      box.focus();
-      if (clean(box.value) !== clean(name)) {
-        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-        if (set && set.set) set.set.call(box, name);
-        else box.value = name;
-        box.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
   // "This page isn't available" and the like. Only counted when no chat box is on the page at all.
   const NOTFOUND = /this (page|content) isn.t available|link you followed may be broken|page not found|content not found|content isn.t available/i;
   function notFound() {
@@ -124,7 +100,7 @@
         .filter(Boolean);
       return (
         "path=" + location.pathname.slice(0, 36) + " boxes=" + composers().length + " rows=" + document.querySelectorAll('a[href*="/t/"]').length +
-        " nf=" + (notFound() ? 1 : 0) + " mk=" + (marketplaceButton() ? 1 : 0) + " srch=" + (searchBox() ? 1 : 0) + " nav=" + Array.from(new Set(nav)).slice(0, 7).join("|")
+        " nf=" + (notFound() ? 1 : 0) + " mk=" + (marketplaceButton() ? 1 : 0) + " lists=" + document.querySelectorAll('[aria-label^="Messages in conversation"]').length + " main=" + (document.querySelector('[role="main"]') ? 1 : 0) + " nav=" + Array.from(new Set(nav)).slice(0, 7).join("|")
       );
     } catch (e) {
       return "";
@@ -218,15 +194,16 @@
   }
 
   // bring the customer's own conversation on screen
-  // 6.8.0: a page that says "not available" is given up at once (the next address is tried); the customer is picked from the list by the
-  // conversation's own number first, then by name; when the list does not show the customer, the Marketplace folder and the search box of Messenger follow.
+  // 6.8.0: a page that says "not available" is given up at once (the next address is tried). The messages are in the MARKETPLACE folder of Messenger, so
+  // that folder is opened first, the moment Messenger shows; the customer is then picked from it by the conversation's own number, or else by name.
+  // The normal search of Messenger is never used.
   async function openChat(job, direct, ms) {
     const start = Date.now();
     let chat = null;
     let clicked = 0;
-    let tries = 0;
     let gone = 0;
-    let gap = 5000; // a click on a row needs time to open the chat; the folder / the search show their answer sooner
+    let folderAt = 0; // when the Marketplace folder was opened
+    let gap = 1500; // a click on a row needs time to open the chat; the folder shows its list sooner
     const tid = threadId(job.url);
     while (Date.now() - start < ms) {
       if (/\/(checkpoint|login|recover)/i.test(location.pathname) || document.querySelector('input[name="pass"]')) return { reason: "login" };
@@ -238,26 +215,29 @@
           if (Date.now() - gone > 1500) return { reason: "notfound", detail: look() };
         } else gone = 0;
       }
-      // wrong or no conversation on screen: pick the customer from the list
-      if ((job.name || tid) && Date.now() - start > (direct ? 6000 : 2000) && Date.now() - clicked > gap) {
-        tries++;
+      if ((job.name || tid) && Date.now() - start > (direct ? 6000 : 1000) && Date.now() - clicked > gap) {
+        const folder = marketplaceButton();
         const byId = rowsById(tid);
-        const rows = byId.length ? byId : job.name ? rowsNamed(job.name) : [];
-        const same = rows.filter((a) => tid && threadId(a.getAttribute("href")) === tid);
-        const ids = new Set(rows.map((a) => threadId(a.getAttribute("href"))));
-        if (!same.length && ids.size > 1) return { reason: "samename" };
-        const row = same[0] || rows[0];
-        if (row) {
-          row.click();
+        if (byId.length) {
+          byId[0].click(); // the conversation's own number: exact
           gap = 5000;
+        } else if (folder && (!folderAt || Date.now() - folderAt > 6000)) {
+          folder.click(); // Marketplace first (again after a while, when the list did not show the customer)
+          folderAt = Date.now();
+          gap = 1800;
         } else {
-          if (tries % 2 === 1 || !job.name) openMarketplaceFolder();
-          else searchFor(job.name);
-          gap = 2500;
+          // by name, in the list that is on screen (after the folder was opened, or when this Messenger has no such folder to open)
+          const rows = job.name && (folderAt || !folder) ? rowsNamed(job.name) : [];
+          const ids = new Set(rows.map((a) => threadId(a.getAttribute("href"))));
+          if (ids.size > 1) return { reason: "samename" };
+          if (rows[0]) {
+            rows[0].click();
+            gap = 5000;
+          } else gap = 1500;
         }
         clicked = Date.now();
       }
-      await sleep(600);
+      await sleep(500);
     }
     return chat ? { chat: chat } : { reason: "nochat", detail: look() };
   }
@@ -297,8 +277,14 @@
     }
     await sleep(2500); // older messages load
     chat = findChat(job, direct);
-    if (!chat) return { ok: false, reason: "nochat" };
-    const composer = chat.composer;
+    // 6.8.1: Facebook may redraw the page while the older messages load: look again for a few seconds, then open the chat once more
+    if (!chat) chat = await waitFor(() => findChat(job, direct), 8000);
+    if (!chat) {
+      const again = await openChat(job, direct, 15000);
+      chat = again.chat || null;
+      if (!chat) return { ok: false, reason: again.reason === "notfound" ? "notfound" : "nochat", detail: "lost after it was found: " + (again.detail || look()) };
+    }
+    let composer = chat.composer;
     if (!job.force) {
       const answered = employeeAnswer(chat.list, job);
       if (answered) return { ok: false, reason: "already", last: answered.slice(0, 200) };
@@ -311,11 +297,20 @@
       empty(composer);
       return { ok: false, reason: "type" };
     }
-    // still the same conversation?
+    // still the same conversation? (the box itself may have been redrawn by Facebook: then the new box of the SAME conversation is used)
     const now = findChat(job, direct);
-    if (!now || now.composer !== composer) {
+    if (!now) {
       empty(composer);
-      return { ok: false, reason: "type" };
+      return { ok: false, reason: "type", detail: look() };
+    }
+    if (now.composer !== composer) {
+      if (squash(now.composer.innerText) !== squash(job.text)) {
+        empty(composer);
+        empty(now.composer);
+        return { ok: false, reason: "type", detail: "box redrawn " + look() };
+      }
+      composer = now.composer;
+      chat = now;
     }
     const needle = squash(job.text);
     const before = count(squash(chat.list.textContent), needle);

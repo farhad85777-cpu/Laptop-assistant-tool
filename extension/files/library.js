@@ -278,10 +278,10 @@
     }
     const g = el("div", { class: "grid" });
     lib.batches.forEach((bt) => {
-      const c = el("div", { class: "card ad gk-card gk-card--big" });
-      const ph = el("div", { class: "ph gk-slot gk-slot--big" });
+      const c = el("div", { class: "card ad bk-card bk-card--big" });
+      const ph = el("div", { class: "ph bk-slot bk-slot--big" });
       if (bt.slots[0] && bt.slots[0].photo) ph.appendChild(img(bt.slots[0].photo));
-      else ph.innerHTML = typeof gkModel === "function" ? '<span style="display:block;transform:scale(1.7)">' + gkModel() + "</span>" : "No photo"; // 6.8.0 Green Keys: the small 3D generator
+      else ph.innerHTML = typeof bkModel === "function" ? '<span style="display:block;transform:scale(1.7)">' + bkModel() + "</span>" : "No photo"; // 6.9.0 Blue Keys: the small 3D generator
       const bd = el("div", { class: "bd" });
       const prices = bt.slots.map((s) => s.price);
       const lo = Math.min.apply(null, prices);

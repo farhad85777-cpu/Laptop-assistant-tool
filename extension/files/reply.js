@@ -454,31 +454,33 @@
   .form{border-top-color:#eaecf0}
   .wa{color:#067647}.msg{background:#ecfdf3;color:#067647}
   .pill{background:#16a34a;box-shadow:0 8px 22px rgba(22,163,74,.35)}.pill i{background:#fff}
-  /* 6.8.0: Green Keys look (colours and raised keys only; nothing here changes what anything does) */
-  .p{scrollbar-width:thin;scrollbar-color:#B3C3B2 transparent;font-family:Sora,"Segoe UI",system-ui,sans-serif;border:0;border-radius:24px;background:linear-gradient(180deg,#F8FBF7,#E3EBE2);color:#1E3A2B;box-shadow:inset 0 3px 0 #fff,0 0 0 5px #CBD8CA,0 11px 0 5px #9DB09C,0 28px 46px rgba(20,60,35,.38)}
-  .h{background:transparent;color:#1E3A2B;border-bottom:0;border-radius:24px 24px 0 0}
-  .h small{color:#117536;font-weight:700}
-  .h button{background:linear-gradient(180deg,#fff,#E6EEE5);color:#1E3A2B;border-radius:8px;box-shadow:inset 0 2px 0 #fff,0 3px 0 #9FB19E}
-  .h button:active{transform:translateY(2px);box-shadow:0 1px 0 #9FB19E}
-  .row input,.form input,.form textarea{border:0;border-radius:11px;background:#fff;color:#1E3A2B;font-weight:600;box-shadow:inset 0 3px 6px rgba(30,60,40,.26),0 2px 0 #fff}
-  .row input.need{background:#FFE1CB}
-  .q{background:#fff;color:#1E3A2B;border-radius:12px;font-weight:600;box-shadow:inset 0 2px 0 #fff,0 3px 0 #B3C3B2}
-  .scam{background:#FFE1CB;color:#7C2D12;font-weight:700}
-  .it,.sec,.ft{color:#4A6455;font-weight:700}
-  .sug button{border:0;background:#fff;color:#1E3A2B;border-radius:13px;box-shadow:inset 0 2px 0 #fff,0 4px 0 #B3C3B2}
-  .sug button:hover,.chips button:hover{background:#F1F8F2}
-  .sug button span{color:#4A6455;font-weight:600}
-  .chips button,.st button{border:0;background:linear-gradient(180deg,#fff,#E6EEE5);color:#1E3A2B;font-weight:700;box-shadow:inset 0 2px 0 #fff,0 3px 0 #9FB19E}
-  .chips button:active,.st button:active{transform:translateY(2px);box-shadow:0 1px 0 #9FB19E}
-  .fu,.go{border-radius:13px;background:linear-gradient(180deg,#1C9A52,#117536);color:#fff;font-weight:800;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 7px rgba(0,60,20,.25),0 5px 0 #0A4F24,0 10px 14px rgba(10,60,30,.32)}
-  .fu:active,.go:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 #0A4F24}
-  .st button.on{background:linear-gradient(180deg,#1C9A52,#117536);color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 3px 0 #0A4F24}
-  .form{border-top-color:#C9D5C8}
-  .form label{color:#1E3A2B}
-  .wa{color:#117536}
-  .msg{background:#DDF1E3;color:#14532D;font-weight:700}.msg.bad{background:#FFE1CB;color:#7C2D12}
-  .pill{background:linear-gradient(180deg,#1C9A52,#117536);font-family:Sora,"Segoe UI",system-ui,sans-serif;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 #0A4F24,0 12px 18px rgba(10,60,30,.38)}.pill i{background:#86F2B0;box-shadow:0 0 8px rgba(134,242,176,.9)}
-  .h{cursor:grab;user-select:none;-webkit-user-select:none}.h button{cursor:pointer}.pill{cursor:grab;user-select:none;-webkit-user-select:none}
+  :host{--bk-ink:#222A49; --bk-mut:#545C79; --bk-rock-ink:#363E5C; --bk-price:#142768; --bk-focus:#222A49; --bk-key-1:#2F66E3; --bk-key-2:#1b48c2; --bk-key-edge:#112F86; --bk-plate-1:#F5F9FD; --bk-plate-2:#DDE5F0; --bk-plate-low:#C2CCDB; --bk-bezel:#CFD8E6; --bk-thick:#A4B2C8; --bk-card:#fff; --bk-card-edge:#B9C4D6; --bk-hl:#fff; --bk-track:#CED6E3; --bk-white-1:#fff; --bk-white-2:#E0E8F3; --bk-white-edge:#A6B3C8; --bk-slot-1:#D1DBF1; --bk-slot-2:#DEE5F6; --bk-slot-in:rgba(21,36,88,.38); --bk-lcd-1:#080E26; --bk-lcd-2:#121b47; --bk-lcd-text:#E8EDFF; --bk-lcd-label:#AFBDEE; --bk-lcd-side:#CAD4F5; --bk-ring-1:#D6DEEA; --bk-ring-2:#ABB8CC; --bk-ring-3:#96A5BE; --bk-led-off:#192450; --bk-neon:#4ADE80; --bk-pill:#0C132C; --bk-pill-text:#D2DBFB; --bk-pill-ring:transparent; --bk-off-dot:#8B90A2; --bk-field:#fff; --bk-field-in:rgba(34,44,75,.28); --bk-page-1:#DFE7F2; --bk-page-2:#CAD4E3; --bk-chip-bg:#D6DEF4; --bk-chip-ink:#142768; --bk-chip-edge:#8DA3E6; --bk-next-bg:#FDE68A; --bk-next-ink:#78350F; --bk-next-edge:#D9B545; --bk-ready-bg:#FFE1CB; --bk-ready-ink:#7C2D12; --bk-ready-edge:#E5A98A; --bkx-ok:#14663A; --bkx-bad:#9A3412; --bkx-wait:#78350F; --bkx-red-bg:#FEE2E2; --bkx-red-ink:#7F1D1D;}
+  @media (prefers-color-scheme:dark){:host{--bk-ink:#E5E9F7; --bk-mut:#ACB8E1; --bk-rock-ink:#BECBF7; --bk-price:#99AFF7; --bk-focus:#E5E9F7; --bk-plate-1:#232C53; --bk-plate-2:#181f40; --bk-plate-low:#333D66; --bk-bezel:#333D66; --bk-thick:#050813; --bk-card:#212A50; --bk-card-edge:#060A17; --bk-hl:rgba(255,255,255,.16); --bk-track:#090D1C; --bk-white-1:#344070; --bk-white-2:#28325C; --bk-white-edge:#060A17; --bk-slot-1:#0D1227; --bk-slot-2:#161F3C; --bk-slot-in:rgba(0,0,0,.55); --bk-lcd-1:#050815; --bk-lcd-2:#0B122C; --bk-ring-1:#2C345B; --bk-ring-2:#0B0F20; --bk-ring-3:#040710; --bk-led-off:#161e40; --bk-pill:#050813; --bk-pill-ring:rgba(181,193,238,.16); --bk-field:#0B0F21; --bk-field-in:rgba(0,0,0,.55); --bk-page-1:#131E51; --bk-page-2:#060915; --bk-chip-bg:#222E5C; --bk-chip-ink:#CAD4F5; --bk-chip-edge:#060A17; --bk-next-bg:#5C4A0E; --bk-next-ink:#FDE68A; --bk-next-edge:#231A03; --bk-ready-bg:#5A2A14; --bk-ready-ink:#FFD3B0; --bk-ready-edge:#200E06; --bkx-ok:#4ADE80; --bkx-bad:#FDBA74; --bkx-wait:#FDE68A; --bkx-red-bg:#4A1C1C; --bkx-red-ink:#FECACA;}}
+  /* 6.9.0: Blue Keys look (colours and raised keys only; nothing here changes what anything does). Light and dark follow the system setting. */
+  .p{scrollbar-width:thin;scrollbar-color:var(--bk-card-edge) transparent;font-family:Sora,"Segoe UI",system-ui,sans-serif;border:0;border-radius:24px;background:linear-gradient(180deg,var(--bk-plate-1),var(--bk-plate-2));color:var(--bk-ink);box-shadow:inset 0 3px 0 var(--bk-hl),0 0 0 5px var(--bk-bezel),0 11px 0 5px var(--bk-thick),0 28px 46px rgba(21,34,76,.38)}
+  .h{background:transparent;color:var(--bk-ink);border-bottom:0;border-radius:24px 24px 0 0}
+  .h small{color:var(--bk-price);font-weight:700}
+  .h button{background:linear-gradient(180deg,var(--bk-white-1),var(--bk-white-2));color:var(--bk-ink);border-radius:8px;box-shadow:inset 0 2px 0 var(--bk-hl),0 3px 0 var(--bk-white-edge)}
+  .h button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--bk-white-edge)}
+  .row input,.form input,.form textarea{border:0;border-radius:11px;background:var(--bk-field);color:var(--bk-ink);font-weight:600;box-shadow:inset 0 3px 6px var(--bk-field-in),0 2px 0 var(--bk-hl)}
+  .row input.need{background:var(--bk-ready-bg);color:var(--bk-ready-ink)}
+  .q{background:var(--bk-card);color:var(--bk-ink);border-radius:12px;font-weight:600;box-shadow:inset 0 2px 0 var(--bk-hl),0 3px 0 var(--bk-card-edge)}
+  .scam{background:var(--bk-ready-bg);color:var(--bk-ready-ink);font-weight:700}
+  .it,.sec,.ft{color:var(--bk-mut);font-weight:700}
+  .sug button{border:0;background:var(--bk-card);color:var(--bk-ink);border-radius:13px;box-shadow:inset 0 2px 0 var(--bk-hl),0 4px 0 var(--bk-card-edge)}
+  .sug button:hover,.chips button:hover{filter:brightness(1.04)}
+  .sug button span{color:var(--bk-mut);font-weight:600}
+  .chips button,.st button{border:0;background:linear-gradient(180deg,var(--bk-white-1),var(--bk-white-2));color:var(--bk-ink);font-weight:700;box-shadow:inset 0 2px 0 var(--bk-hl),0 3px 0 var(--bk-white-edge)}
+  .chips button:active,.st button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--bk-white-edge)}
+  .fu,.go{border-radius:13px;background:linear-gradient(180deg,var(--bk-key-1),var(--bk-key-2));color:#fff;font-weight:800;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 7px rgba(0,15,60,.25),0 5px 0 var(--bk-key-edge),0 10px 14px rgba(9,24,76,.32)}
+  .fu:active,.go:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--bk-key-edge)}
+  .st button.on{background:linear-gradient(180deg,var(--bk-key-1),var(--bk-key-2));color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 3px 0 var(--bk-key-edge)}
+  .form{border-top-color:var(--bk-track)}
+  .form label{color:var(--bk-ink)}
+  .wa{color:var(--bk-price)}
+  .msg{background:var(--bk-chip-bg);color:var(--bk-chip-ink);font-weight:700}.msg.bad{background:var(--bk-ready-bg);color:var(--bk-ready-ink)}
+  .pill{background:linear-gradient(180deg,var(--bk-key-1),var(--bk-key-2));width:26px;height:26px;padding:0;border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 var(--bk-key-edge),0 5px 6px rgba(9,24,76,.35)}.pill:active{transform:translateY(2px);box-shadow:0 1px 0 var(--bk-key-edge)}.pill svg{display:block}
+  .h{cursor:grab;user-select:none;-webkit-user-select:none}.h button{cursor:pointer}.pill{cursor:pointer}
   `;
 
   function el(tag, attrs, text) {
@@ -573,25 +575,19 @@
     root.querySelectorAll(".p,.pill").forEach((n) => n.remove());
     if (!cur) return;
     if (collapsed) {
-      const pill = keepFocus(el("button", { class: "pill" }));
-      pill.appendChild(el("i"));
-      pill.appendChild(document.createTextNode("Reply helper"));
+      // 6.9.0: a tiny key (icon only) in the very bottom-left corner of the page: it never sits over the messages or the message box
+      const pill = keepFocus(el("button", { class: "pill", "aria-label": "Reply helper" }));
+      pill.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
       pill.onclick = () => {
         collapsed = false;
         paint();
       };
       root.appendChild(pill);
-      pill.title = "Click to open. Drag to move.";
-      if (userPos) putAt(pill, userPos.x, userPos.y);
-      else {
-        // 6.6.21: far at the right edge, just above the message box line: it never sits on Messenger's own buttons or on the box
-        const r = cur.composer.getBoundingClientRect();
-        pill.style.left = "auto";
-        pill.style.top = "auto";
-        pill.style.right = "10px";
-        pill.style.bottom = Math.max(8, Math.round(window.innerHeight - r.top + 14)) + "px";
-      }
-      dragify(pill, pill, 0, () => (dragging = true), dragEnd, true);
+      pill.title = "Reply helper - click to open";
+      pill.style.left = "3px";
+      pill.style.top = "auto";
+      pill.style.right = "auto";
+      pill.style.bottom = "3px";
       return;
     }
     const p = el("div", { class: "p", role: "dialog", "aria-label": "Reply helper" });

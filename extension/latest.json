@@ -1,13 +1,28 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.8.0",
-  "built": "2026-12-23T18:48:42Z",
+  "version": "6.9.0",
+  "built": "2026-12-23T19:56:19Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "1dcca654c7b0f1291f7dd87753b7bd377873697e45a5873469d3715d10ab5382",
+      "sha256": "80219a9817b96613595bb7d88d577bae6d52957e32a4ecb76b7bd6df5e79ba9b",
       "size": 50655
+    },
+    {
+      "path": "bkmodel.js",
+      "sha256": "ed6d81874396d9c73cd30121d0077b0bd2ccae6aef3b1b40d1d0d38eb0a1ef5e",
+      "size": 4175
+    },
+    {
+      "path": "bluekeys-extra.css",
+      "sha256": "ee88afde987eb1d02d277dce2434d5f337b1e3fa30e5db8b70fc555a814cdb38",
+      "size": 799
+    },
+    {
+      "path": "bluekeys.css",
+      "sha256": "2e07d3d8ef3816cd7f682a1cf352637dad969ddcb4ab4cf67e30d9e5d7efdadb",
+      "size": 11925
     },
     {
       "path": "content.js",
@@ -23,16 +38,6 @@
       "path": "fonts/sora.css",
       "sha256": "4bee132534952fad995f9f667ad409337a089c25da6c529d34c8efd067dc146d",
       "size": 45170
-    },
-    {
-      "path": "gkmodel.js",
-      "sha256": "b0e5f4f31ff2792b784182ea4ff58f15960404c03cdb982eada0e97cbfcfac75",
-      "size": 4177
-    },
-    {
-      "path": "greenkeys.css",
-      "sha256": "f82fa0b487232987f7394f3e272772ca6ed5589483fbf504af8227082da6ea2c",
-      "size": 8371
     },
     {
       "path": "guard.js",
@@ -51,33 +56,33 @@
     },
     {
       "path": "icons/icon128.png",
-      "sha256": "fbae4faaae664ef840c541427c2c261921d9743d73bbe860bf2a9038ed819eb0",
-      "size": 9352
+      "sha256": "7cd529f2daafa77e71595c1174ac5da8d3409d547cecbdadb26b8022067b254f",
+      "size": 5218
     },
     {
       "path": "icons/icon16.png",
-      "sha256": "18a8a1c87f7824ae36c5fae7de4b8e0687d832a0f22f9446ff16e4a94d96d8af",
-      "size": 743
+      "sha256": "0cee318d161e8547b9f6a30bea58a325c77dda860fba3df46703048f209a6b24",
+      "size": 594
     },
     {
       "path": "icons/icon32.png",
-      "sha256": "439019cc3e68b0d5cddeeaed408c2b2e33692c4a227207b01579205213306c3e",
-      "size": 1903
+      "sha256": "dcc884c4a204f6803d3822f61452ddbba1a25856b1d1077ce15b0a32357b29aa",
+      "size": 1129
     },
     {
       "path": "icons/icon48.png",
-      "sha256": "77a75a79db1338889712bc057ca44ccdff76b3a819b593cff0269880f7fef9eb",
-      "size": 3080
+      "sha256": "c988fc90b1452181930de02a58acbeace0d8d92f683fdccf47cdbda608cde0dc",
+      "size": 1801
     },
     {
       "path": "library.html",
-      "sha256": "72944800e8a230d814b69df7403fed8b520777e8337384cd746d69f2b19a3660",
-      "size": 12367
+      "sha256": "fa7b9d6b106c1454a7f3c3ffbf9b19812b300422369e7d715393ec4e2664fb88",
+      "size": 12418
     },
     {
       "path": "library.js",
-      "sha256": "aae030bc03abf47a1ef1c8b1f486bba02869ca4aca3e9f50f79801aff7540828",
-      "size": 31393
+      "sha256": "2fed29c271776cefbbd58db8357c229ef97b60ff209353be448891ab1f10c1cb",
+      "size": 31392
     },
     {
       "path": "libshare.js",
@@ -86,8 +91,8 @@
     },
     {
       "path": "listing.js",
-      "sha256": "2674b7381151c94552d9530421bca1360659635707190f078d6170a703d34dd8",
-      "size": 83488
+      "sha256": "5d9d161b5e9224e7fa278047ac75ab25a2b5fbabce098797bf1f888248f37f6a",
+      "size": 88311
     },
     {
       "path": "local.js",
@@ -101,7 +106,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "4b8f72a8a85f7348271b91bcbf04e1fe5b69662d0a27bd79248dde9d37a05fee",
+      "sha256": "61a9dd0ccdef2fc26df098342cef9dd9f6d82ab858f53020e808bf9d2db1c8c5",
       "size": 1466
     },
     {
@@ -111,8 +116,8 @@
     },
     {
       "path": "options.html",
-      "sha256": "2898698997dd78429fea1521442dc1a282886a020d322392a59efdc403f12f0e",
-      "size": 15874
+      "sha256": "7ceb2f9f878366840239f502f61be6e07e910a7861fbdd7432f354634e6db48b",
+      "size": 15932
     },
     {
       "path": "options.js",
@@ -121,18 +126,18 @@
     },
     {
       "path": "popup.css",
-      "sha256": "8d339306f8b99dbff415be13374dda60698936b2cf185df401ece1ef057662b7",
-      "size": 5428
+      "sha256": "735049011abd264918306ff5274d7aa6128302684e9cc857ac2426f53d4cafb7",
+      "size": 5622
     },
     {
       "path": "popup.html",
-      "sha256": "4d285004bf1f7d5fde7f86bae15f3cd902890043255eb068d607ff98eef0881d",
-      "size": 1238
+      "sha256": "180982cb3debdc98afdeeb4dadbbdf66035b5c77849cb043975d972133752aed",
+      "size": 1289
     },
     {
       "path": "popup.js",
-      "sha256": "60528c8f41762aeefd5ff8b50c8d888aecac7afc7af7b0b2d96e58a0a8bc132b",
-      "size": 16222
+      "sha256": "18a1b6bb00cc3887bcb6ef732c7835b0bf8540b12c97cd33f7f1ad72faa0f0c2",
+      "size": 16220
     },
     {
       "path": "quietvideo.js",
@@ -141,8 +146,8 @@
     },
     {
       "path": "reply.js",
-      "sha256": "3408394b5d1975c235d5823421896b3459ecfdde439f0142f6d982bdd6344c75",
-      "size": 45815
+      "sha256": "7fb8da954a5b872e4318306f7392624825b6d367852d7893879855e00660b904",
+      "size": 48644
     },
     {
       "path": "rq.js",
@@ -150,14 +155,14 @@
       "size": 21275
     },
     {
-      "path": "sw-6.8.0.js",
-      "sha256": "fcc6ba4552412183acdfb46d4e7a900ae346fb25f42316c84e94ac174a3ff9ac",
+      "path": "sw-6.9.0.js",
+      "sha256": "d00d35ff9cb8a9e452ff8a7174ece37da3d48610e5023a5f3fbc86e8553b1f06",
       "size": 262
     },
     {
       "path": "theme.css",
-      "sha256": "71e9489e70a25d20eca9f0b07e227197504d5f424b83d67713eb5b9736bca9b4",
-      "size": 14966
+      "sha256": "f201ef4e24c45cfb188b514470e17e945c6ebb00775315740c8de78ed33b66a4",
+      "size": 16066
     },
     {
       "path": "uk-locations.txt",
@@ -176,8 +181,8 @@
     },
     {
       "path": "wasend.js",
-      "sha256": "29dba77e7abc2a49db0a4e9d7a34a6fa245502c6688cddf73145b33361f4fab7",
-      "size": 16564
+      "sha256": "0fd8592658ef77c974936353d6dbba42fff7b63c8abeff332ab7bcbffda6c8c7",
+      "size": 16799
     },
     {
       "path": "zoom.js",
@@ -189,5 +194,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.8.0: Green Keys look; replies and price lookups find the customer's chat (no dead Marketplace inbox address, Page not found recognised, chat number, Marketplace folder, search)"
+  "note": "6.9.0: Blue Keys look (light and dark), tiny corner keys for Reply helper and Listing Helper, Messenger opens the Marketplace folder first (normal search removed), lost-chat recovery"
 }

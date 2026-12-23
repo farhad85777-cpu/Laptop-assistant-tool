@@ -42,10 +42,10 @@
       res(undefined);
     }
   });
-  // an ad without a photo: the small 3D generator of Green Keys sits in the slot
+  // an ad without a photo: the small 3D generator of Blue Keys sits in the slot
   function noPhoto() {
-    const d = el("div", { class: "th gk-slot" });
-    d.innerHTML = typeof gkModel === "function" ? gkModel() : "";
+    const d = el("div", { class: "th bk-slot" });
+    d.innerHTML = typeof bkModel === "function" ? bkModel() : "";
     return d;
   }
   function photo(id, cls) {
@@ -92,18 +92,18 @@
     const n = lib.settings.idNo;
     $("sub").textContent = (n ? "ID " + n + " of " + lib.settings.idTotal : "ID not set") + (laptop ? "  \u00b7  " + laptop : "");
     const s = $("state");
-    s.className = "state gk-wa";
+    s.className = "state bk-wa";
     if (!n) {
-      s.classList.add("warn", "gk-wa--off");
+      s.classList.add("warn", "bk-wa--off");
       s.textContent = "Set ID";
     } else if (wa === null) {
-      s.classList.add("gk-wa--off");
+      s.classList.add("bk-wa--off");
       s.textContent = "Checking...";
     } else if (wa) {
       s.classList.add("ok");
       s.textContent = "WhatsApp on";
     } else {
-      s.classList.add("warn", "gk-wa--off");
+      s.classList.add("warn", "bk-wa--off");
       s.textContent = "WhatsApp off";
       s.title = "The WhatsApp program (main or backup laptop) was not found.";
     }
@@ -114,11 +114,11 @@
     box.textContent = "";
     const done = lib.settings.idNo ? todayPosts(lib).length : 0;
     const limit = Math.max(1, lim.limit || 1);
-    // 6.8.0 Green Keys: the LCD screen (label, big number, a short note on the right) and 12 LED segments for the daily limit
+    // 6.9.0 Blue Keys: the LCD screen (label, big number, a short note on the right) and 12 LED segments for the daily limit
     const top = el("div", { class: "top" });
     const left = el("div");
-    left.appendChild(el("div", { class: "gk-lcd__label" }, "Posted today"));
-    const b = el("div", { class: "gk-lcd__big" }, String(done));
+    left.appendChild(el("div", { class: "bk-lcd__label" }, "Posted today"));
+    const b = el("div", { class: "bk-lcd__big" }, String(done));
     b.appendChild(el("small", {}, " / " + limit));
     left.appendChild(b);
     top.appendChild(left);
@@ -136,7 +136,7 @@
     } else {
       t = limit - done + (limit - done === 1 ? " ad" : " ads") + " left today" + (lim.newDay ? "  \u00b7  new ID: day " + lim.newDay + " of " + lim.newDays : "");
     }
-    const sm = el("div", { class: "gk-lcd__side" + (warn ? " warn" : "") }, t);
+    const sm = el("div", { class: "bk-lcd__side" + (warn ? " warn" : "") }, t);
     if (!lib.settings.idNo) {
       sm.setAttribute("role", "button");
       sm.onclick = () => openPage("library.html#settings");
@@ -144,7 +144,7 @@
     top.appendChild(sm);
     box.appendChild(top);
     const lit = done >= limit ? 12 : Math.max(0, Math.min(12, Math.round((done / limit) * 12)));
-    const led = el("div", { class: "gk-led" });
+    const led = el("div", { class: "bk-led" });
     for (let k = 0; k < 12; k++) led.appendChild(el("i", k < lit ? { class: "on" } : {}));
     box.appendChild(led);
   }
@@ -175,14 +175,14 @@
 
   // The round play button asks twice, so one wrong click never opens ten tabs.
   function playButton(bt) {
-    const b = el("button", { class: "go gk-key gk-key--round", type: "button", title: "Open one Facebook tab per ad (you press Publish yourself)" });
+    const b = el("button", { class: "go bk-key bk-key--round", type: "button", title: "Open one Facebook tab per ad (you press Publish yourself)" });
     b.innerHTML = ICON.play;
     let armed = false;
     let timer = null;
     const n = Math.min(10, bt.slots.length);
     const reset = () => {
       armed = false;
-      b.className = "go gk-key gk-key--round";
+      b.className = "go bk-key bk-key--round";
       b.innerHTML = ICON.play;
       b.disabled = false;
     };
@@ -191,7 +191,7 @@
       if (!armed) {
         armed = true;
         const over = lim.fbLimit || todayPosts(lib).length >= lim.limit;
-        b.className = "go gk-key gk-key--round " + (over ? "warn" : "ask");
+        b.className = "go bk-key bk-key--round " + (over ? "warn" : "ask");
         b.textContent = over ? "Limit done - open anyway" : "Open " + n + " tabs";
         timer = setTimeout(reset, 4500);
         return;
@@ -262,10 +262,10 @@
         const prices = bt.slots.map((s) => s.price);
         const lo = Math.min.apply(null, prices);
         const hi = Math.max.apply(null, prices);
-        const row = el("div", { class: "rw gk-card" });
+        const row = el("div", { class: "rw bk-card" });
         row.appendChild(bt.slots[0] && bt.slots[0].photo ? photo(bt.slots[0].photo) : noPhoto());
         const mid = el("div", { class: "mid" });
-        mid.appendChild(el("div", { class: "t gk-title" }, bt.name));
+        mid.appendChild(el("div", { class: "t bk-title" }, bt.name));
         mid.appendChild(el("div", { class: "p" }, gbp(lo) + (hi !== lo ? " - " + gbp(hi) : "")));
         const running = lib.run && lib.run.batchId === bt.id;
         mid.appendChild(el("div", { class: "m" }, bt.slots.length + " ads" + (running ? " \u00b7 posting now" : "")));
@@ -282,10 +282,10 @@
         return box.appendChild(e);
       }
       mine.forEach((p) => {
-        const row = el("div", { class: "rw gk-card" });
+        const row = el("div", { class: "rw bk-card" });
         row.appendChild(p.photo ? photo(p.photo) : noPhoto());
         const mid = el("div", { class: "mid" });
-        mid.appendChild(el("div", { class: "t gk-title" }, p.title || p.adName || "Ad"));
+        mid.appendChild(el("div", { class: "t bk-title" }, p.title || p.adName || "Ad"));
         mid.appendChild(el("div", { class: "p" }, gbp(p.price)));
         const time = new Date(p.ts).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
         mid.appendChild(el("div", { class: "m" }, time + (p.location ? " \u00b7 " + p.location : "")));

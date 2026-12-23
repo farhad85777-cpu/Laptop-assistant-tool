@@ -1,0 +1,13 @@
+/* Marketplace Monitor 6.9.0 - the few colours that Blue Keys (bluekeys.css, exactly as handed over) has no name for: the "ok / problem / waiting" text colours of the status lines and the red error plate. Same switch as bluekeys.css: dark follows the system, or <html data-theme="dark"> / "light". */
+:root{
+  --bkx-ok:#14663A; --bkx-bad:#9A3412; --bkx-wait:#78350F;
+  --bkx-red-bg:#FEE2E2; --bkx-red-ink:#7F1D1D; --bkx-red-edge:#E7A4A4;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bkx-ok:#4ADE80; --bkx-bad:#FDBA74; --bkx-wait:#FDE68A;
+  --bkx-red-bg:#4A1C1C; --bkx-red-ink:#FECACA; --bkx-red-edge:#1D0808;
+}}
+:root[data-theme="dark"]{
+  --bkx-ok:#4ADE80; --bkx-bad:#FDBA74; --bkx-wait:#FDE68A;
+  --bkx-red-bg:#4A1C1C; --bkx-red-ink:#FECACA; --bkx-red-edge:#1D0808;
+}

@@ -1,0 +1,122 @@
+@import url("fonts/sora.css");
+/* ===== BLUE KEYS: design system for Marketplace Monitor (pop-up + Ads Library + Options + listing panel) =====
+   Look: hardware panel. Raised keycaps, a recessed LCD screen with LED bar, rocker tabs, plates with a visible bottom edge.
+   Light and Dark. Pure CSS. No scripts, no images, no network. Font: Sora (bundle it locally), fallback Segoe UI.
+   Dark follows the system (prefers-color-scheme) unless <html data-theme="light"> is set; <html data-theme="dark"> forces dark. */
+:root{
+  color-scheme:light;
+  --bk-font:Sora,"Segoe UI",system-ui,sans-serif;
+  --bk-ink:#222A49; --bk-mut:#545C79; --bk-rock-ink:#363E5C; --bk-price:#142768; --bk-focus:#222A49;
+  --bk-key-1:#2F66E3; --bk-key-2:#1b48c2; --bk-key-edge:#112F86;
+  --bk-plate-1:#F5F9FD; --bk-plate-2:#DDE5F0; --bk-plate-low:#C2CCDB; --bk-bezel:#CFD8E6; --bk-thick:#A4B2C8;
+  --bk-card:#fff; --bk-card-edge:#B9C4D6; --bk-hl:#fff; --bk-track:#CED6E3;
+  --bk-white-1:#fff; --bk-white-2:#E0E8F3; --bk-white-edge:#A6B3C8;
+  --bk-slot-1:#D1DBF1; --bk-slot-2:#DEE5F6; --bk-slot-in:rgba(21,36,88,.38);
+  --bk-lcd-1:#080E26; --bk-lcd-2:#121b47; --bk-lcd-text:#E8EDFF; --bk-lcd-label:#AFBDEE; --bk-lcd-side:#CAD4F5;
+  --bk-ring-1:#D6DEEA; --bk-ring-2:#ABB8CC; --bk-ring-3:#96A5BE; --bk-led-off:#192450;
+  --bk-neon:#4ADE80; --bk-pill:#0C132C; --bk-pill-text:#D2DBFB; --bk-pill-ring:transparent; --bk-off-dot:#8B90A2;
+  --bk-field:#fff; --bk-field-in:rgba(34,44,75,.28);
+  --bk-page-1:#DFE7F2; --bk-page-2:#CAD4E3;
+  --bk-chip-bg:#D6DEF4; --bk-chip-ink:#142768; --bk-chip-edge:#8DA3E6;
+  --bk-next-bg:#FDE68A; --bk-next-ink:#78350F; --bk-next-edge:#D9B545;
+  --bk-ready-bg:#FFE1CB; --bk-ready-ink:#7C2D12; --bk-ready-edge:#E5A98A;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bk-ink:#E5E9F7; --bk-mut:#ACB8E1; --bk-rock-ink:#BECBF7; --bk-price:#99AFF7; --bk-focus:#E5E9F7;
+  --bk-plate-1:#232C53; --bk-plate-2:#181f40; --bk-plate-low:#333D66; --bk-bezel:#333D66; --bk-thick:#050813;
+  --bk-card:#212A50; --bk-card-edge:#060A17; --bk-hl:rgba(255,255,255,.16); --bk-track:#090D1C;
+  --bk-white-1:#344070; --bk-white-2:#28325C; --bk-white-edge:#060A17;
+  --bk-slot-1:#0D1227; --bk-slot-2:#161F3C; --bk-slot-in:rgba(0,0,0,.55);
+  --bk-lcd-1:#050815; --bk-lcd-2:#0B122C;
+  --bk-ring-1:#2C345B; --bk-ring-2:#0B0F20; --bk-ring-3:#040710; --bk-led-off:#161e40;
+  --bk-pill:#050813; --bk-pill-ring:rgba(181,193,238,.16);
+  --bk-field:#0B0F21; --bk-field-in:rgba(0,0,0,.55);
+  --bk-page-1:#131E51; --bk-page-2:#060915;
+  --bk-chip-bg:#222E5C; --bk-chip-ink:#CAD4F5; --bk-chip-edge:#060A17;
+  --bk-next-bg:#5C4A0E; --bk-next-ink:#FDE68A; --bk-next-edge:#231A03;
+  --bk-ready-bg:#5A2A14; --bk-ready-ink:#FFD3B0; --bk-ready-edge:#200E06;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bk-ink:#E5E9F7; --bk-mut:#ACB8E1; --bk-rock-ink:#BECBF7; --bk-price:#99AFF7; --bk-focus:#E5E9F7;
+  --bk-plate-1:#232C53; --bk-plate-2:#181f40; --bk-plate-low:#333D66; --bk-bezel:#333D66; --bk-thick:#050813;
+  --bk-card:#212A50; --bk-card-edge:#060A17; --bk-hl:rgba(255,255,255,.16); --bk-track:#090D1C;
+  --bk-white-1:#344070; --bk-white-2:#28325C; --bk-white-edge:#060A17;
+  --bk-slot-1:#0D1227; --bk-slot-2:#161F3C; --bk-slot-in:rgba(0,0,0,.55);
+  --bk-lcd-1:#050815; --bk-lcd-2:#0B122C;
+  --bk-ring-1:#2C345B; --bk-ring-2:#0B0F20; --bk-ring-3:#040710; --bk-led-off:#161e40;
+  --bk-pill:#050813; --bk-pill-ring:rgba(181,193,238,.16);
+  --bk-field:#0B0F21; --bk-field-in:rgba(0,0,0,.55);
+  --bk-page-1:#131E51; --bk-page-2:#060915;
+  --bk-chip-bg:#222E5C; --bk-chip-ink:#CAD4F5; --bk-chip-edge:#060A17;
+  --bk-next-bg:#5C4A0E; --bk-next-ink:#FDE68A; --bk-next-edge:#231A03;
+  --bk-ready-bg:#5A2A14; --bk-ready-ink:#FFD3B0; --bk-ready-edge:#200E06;
+}
+.bk-page{background:linear-gradient(160deg,var(--bk-page-1),var(--bk-page-2));font-family:var(--bk-font);color:var(--bk-ink)}
+.bk-page *{box-sizing:border-box}
+.bk-page button{font-family:inherit;cursor:pointer;border:0}
+
+/* Panel: the housing. --float = Ads Library / Options pages (a tab with margin around it). --flat = toolbar pop-up (the pop-up fills its window, so the outer shadow is replaced by an inset ring). */
+.bk-panel{border-radius:34px;background:linear-gradient(180deg,var(--bk-plate-1),var(--bk-plate-2));display:flex;flex-direction:column}
+.bk-panel--float{box-shadow:inset 0 3px 0 var(--bk-hl),inset 0 -4px 0 var(--bk-plate-low),0 0 0 6px var(--bk-bezel),0 16px 0 6px var(--bk-thick),0 44px 50px rgba(21,34,76,.38)}
+.bk-panel--flat{border-radius:0;box-shadow:inset 0 3px 0 var(--bk-hl),inset 0 0 0 5px var(--bk-bezel),inset 0 -8px 0 -3px var(--bk-thick)}
+
+/* Keycap buttons. Pressing moves the key down 7px (hardware feel). Always a real <button>. */
+.bk-key{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px;border-radius:15px;color:#fff;font-size:15px;font-weight:800;background:linear-gradient(180deg,var(--bk-key-1),var(--bk-key-2));box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -6px 8px rgba(0,15,60,.25),0 8px 0 var(--bk-key-edge),0 14px 16px rgba(9,24,76,.38);transition:transform .08s,box-shadow .08s}
+.bk-key:active{transform:translateY(7px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--bk-key-edge),0 3px 6px rgba(9,24,76,.3)}
+.bk-key:focus-visible{outline:3px solid var(--bk-focus);outline-offset:4px}
+.bk-key--white{color:var(--bk-ink);font-size:13.5px;background:linear-gradient(180deg,var(--bk-white-1),var(--bk-white-2));box-shadow:inset 0 2px 0 var(--bk-hl),0 7px 0 var(--bk-white-edge),0 12px 14px rgba(21,34,76,.2)}
+.bk-key--white:active{box-shadow:inset 0 2px 0 var(--bk-hl),0 1px 0 var(--bk-white-edge),0 3px 6px rgba(9,24,76,.2)}
+.bk-key--sm{height:34px;padding:0 13px;border-radius:10px;font-size:12px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 var(--bk-key-edge)}
+.bk-key--sm:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--bk-key-edge)}
+.bk-key--round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -4px 6px rgba(0,15,60,.25),0 5px 0 var(--bk-key-edge),0 9px 10px rgba(9,24,76,.35)}
+.bk-key--round:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--bk-key-edge)}
+.bk-logo{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--bk-key-1),var(--bk-key-2));box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -5px 6px rgba(0,15,60,.3),0 7px 0 var(--bk-key-edge),0 12px 12px rgba(9,24,76,.35)}
+
+/* LCD screen (Posted today). Dark glass recessed into the panel. */
+.bk-lcd{border-radius:24px;padding:16px 18px;background:linear-gradient(180deg,var(--bk-lcd-1),var(--bk-lcd-2));box-shadow:inset 0 7px 16px rgba(0,0,0,.65),0 0 0 5px var(--bk-ring-1),0 0 0 7px var(--bk-ring-2),0 8px 0 6px var(--bk-ring-3),0 18px 20px 6px rgba(21,34,76,.3)}
+.bk-lcd__label{font-size:12px;font-weight:700;color:var(--bk-lcd-label);letter-spacing:.06em;text-transform:uppercase}
+.bk-lcd__big{font-size:46px;font-weight:800;color:var(--bk-lcd-text);line-height:1.05;text-shadow:0 0 16px rgba(96,129,234,.7)}
+.bk-lcd__big small{font-size:21px;font-weight:700;color:var(--bk-lcd-label)}
+.bk-lcd__side{font-size:12px;font-weight:700;color:var(--bk-lcd-side);text-align:right;line-height:1.5}
+.bk-led{display:flex;gap:4px;margin-top:12px}
+.bk-led i{flex:1;height:14px;border-radius:4px;background:var(--bk-led-off);box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+.bk-led i.on{background:linear-gradient(180deg,#99AFF9,#2653E4);box-shadow:0 0 10px rgba(96,129,234,.8),inset 0 1px 0 rgba(255,255,255,.7)}
+
+/* Rocker tabs: a recessed track, the selected tab is a raised blue key. Use real <button>, aria-pressed or role=tab. */
+.bk-rocker{display:flex;gap:4px;padding:5px;border-radius:20px;background:var(--bk-track);box-shadow:inset 0 4px 8px rgba(34,44,75,.4),0 2px 0 var(--bk-hl)}
+.bk-rocker button{flex:1;padding:10px 4px;border-radius:15px;font-size:12.5px;font-weight:700;white-space:nowrap;background:transparent;color:var(--bk-rock-ink);box-shadow:none;transition:transform .08s,box-shadow .08s}
+.bk-rocker button[aria-pressed="true"]{color:#fff;background:linear-gradient(180deg,var(--bk-key-1),var(--bk-key-2));transform:translateY(-1px);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -4px 6px rgba(0,15,60,.25),0 5px 0 var(--bk-key-edge),0 8px 10px rgba(9,24,76,.3)}
+.bk-rocker button:active{transform:translateY(3px)}
+
+/* Plates (rows and cards) with a visible bottom edge, and a recessed slot for the picture. */
+.bk-card{display:flex;align-items:center;gap:11px;background:var(--bk-card);border-radius:18px;padding:8px 12px 8px 8px;box-shadow:inset 0 2px 0 var(--bk-hl),0 5px 0 var(--bk-card-edge),0 10px 14px rgba(21,34,76,.14)}
+.bk-card--big{align-items:stretch;border-radius:20px;padding:11px;gap:12px;box-shadow:inset 0 2px 0 var(--bk-hl),0 6px 0 var(--bk-card-edge),0 12px 16px rgba(21,34,76,.14)}
+.bk-slot{width:50px;height:50px;flex:none;border-radius:13px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--bk-slot-1),var(--bk-slot-2));box-shadow:inset 0 4px 7px var(--bk-slot-in),0 1.5px 0 var(--bk-hl)}
+.bk-slot--big{width:86px;height:94px;border-radius:15px;box-shadow:inset 0 5px 8px var(--bk-slot-in),0 1.5px 0 var(--bk-hl)}
+.bk-slot img{width:100%;height:100%;object-fit:cover;display:block}
+.bk-title{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-sub{font-size:12px;color:var(--bk-mut);font-weight:600}
+.bk-price{font-size:14px;font-weight:800;color:var(--bk-price)}
+
+/* Chips: stamped tags. Same three colours everywhere (blue = Posted, amber = Next, orange = Ready). */
+.bk-chip{flex:none;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;color:var(--bk-chip-ink);background:var(--bk-chip-bg);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 0 var(--bk-chip-edge)}
+.bk-chip--next{color:var(--bk-next-ink);background:var(--bk-next-bg);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 0 var(--bk-next-edge)}
+.bk-chip--ready{color:var(--bk-ready-ink);background:var(--bk-ready-bg);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 0 var(--bk-ready-edge)}
+
+/* Dark indicator slot (WhatsApp on, ID 7). The status LED stays GREEN on purpose: green = connected / OK. */
+.bk-wa{flex:none;display:flex;align-items:center;gap:7px;background:var(--bk-pill);color:var(--bk-pill-text);border-radius:99px;padding:6px 12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:inset 0 3px 6px rgba(0,0,0,.65),0 2px 0 var(--bk-hl),0 0 0 1px var(--bk-pill-ring)}
+.bk-wa::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--bk-neon);box-shadow:0 0 9px 2px rgba(74,222,128,.85)}
+.bk-wa--off::before{background:var(--bk-off-dot);box-shadow:none}
+.bk-pill{background:var(--bk-pill);color:var(--bk-pill-text);border-radius:99px;padding:7px 16px;font-size:12.5px;font-weight:700;box-shadow:inset 0 3px 6px rgba(0,0,0,.65),0 2px 0 var(--bk-hl),0 0 0 1px var(--bk-pill-ring)}
+
+/* Amber plate for notices (Next ad is due ...). Same in light and dark. */
+.bk-note{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#FEF0B0,#FDE68A);border-radius:14px;padding:12px 16px;font-size:12.5px;font-weight:700;color:#78350F;box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 5px 0 #D9B545,0 10px 12px rgba(120,80,0,.18)}
+
+/* Text fields: recessed slot. */
+.bk-field{width:100%;height:46px;padding:0 16px;border:0;border-radius:14px;font:600 14px var(--bk-font);color:var(--bk-ink);background:var(--bk-field);box-shadow:inset 0 4px 8px var(--bk-field-in),0 2px 0 var(--bk-hl)}
+.bk-field:focus-visible{outline:3px solid var(--bk-key-1);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){.bk-key,.bk-rocker button{transition:none}}
+
