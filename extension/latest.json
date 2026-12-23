@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.1",
-  "built": "2026-12-23T20:37:37Z",
+  "version": "6.9.2",
+  "built": "2026-12-23T21:15:13Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "d98197321d135f5166693a432f83f297c74eda7d54cdac584be299940b5b8623",
+      "sha256": "6575b100c2ef9bd8d8757bb0fa3f7500e535c8e6d1ec043d7ab1f94993bc5ff1",
       "size": 50655
     },
     {
@@ -106,7 +106,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "adc450b797b4f6485a669ec877edfa07c4ea8ab45d414d1d4346cb5fc06805ff",
+      "sha256": "7d1cc30fee340f03f64703018343835f63cb8ed5bc0665986f65b8a91ed870b8",
       "size": 1466
     },
     {
@@ -155,8 +155,8 @@
       "size": 21275
     },
     {
-      "path": "sw-6.9.1.js",
-      "sha256": "3ee73bb12031a11992e1d6055451728f4c389904611efe3028ba9074243584bf",
+      "path": "sw-6.9.2.js",
+      "sha256": "02b6c8a48c672801af5d4ccfac9378387ed2ef14502656b03f1d185548e9bbe1",
       "size": 262
     },
     {
@@ -176,13 +176,13 @@
     },
     {
       "path": "wa.js",
-      "sha256": "12167db3323cec137e060bc8afc2db4cdf51f87c431f44bd3ebbdc8304c55533",
-      "size": 66535
+      "sha256": "0da884e10dfb38aed1ad937cf0cfce0d31e8ad1453d20cedaab2882f8b02ed7c",
+      "size": 67114
     },
     {
       "path": "wasend.js",
-      "sha256": "4c594d5cc8f7249664665cf35cd3740a89673096f415bdabc8f307daf86c8f36",
-      "size": 26341
+      "sha256": "834ae2600d6ddcffbae03499e1275ee380266c04dce1693ac810c874ea46b587",
+      "size": 33909
     },
     {
       "path": "zoom.js",
@@ -194,5 +194,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.1: WhatsApp reply opens the Marketplace row of Messenger, then the customer's chat"
+  "note": "6.9.2: the WhatsApp reply opens the customer's chat inside the Marketplace folder"
 }

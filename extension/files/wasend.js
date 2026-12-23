@@ -76,6 +76,14 @@
         if (list && !otherPerson(job, list)) return { composer: main[0], list: list };
       }
     }
+    // 6.9.2: the row of this customer was pressed and the open chat carries exactly the same title ("name \u00b7 listing")
+    if (job.pickedTitle && (!job.pickedId || threadId(location.href) === job.pickedId)) {
+      const main = boxes.filter((c) => c.closest('[role="main"]'));
+      if (main.length === 1) {
+        const m = main[0].closest('[role="main"]');
+        if (!otherPerson(job, listOf(main[0]) || m) && squash(m.innerText).includes(squash(job.pickedTitle))) return { composer: main[0], list: listOf(main[0]) || m };
+      }
+    }
     return null;
   }
 
@@ -89,7 +97,7 @@
   // 6.8.0: rows of the chat list by the conversation's own number (the safest way to pick the customer)
   function rowsById(id) {
     if (!id) return [];
-    return Array.from(document.querySelectorAll('a[href*="/t/"]')).filter((a) => threadId(a.getAttribute("href")) === id);
+    return Array.from(document.querySelectorAll('a[href*="/t/"]')).filter((a) => threadId(a.getAttribute("href")) === id && visible(a) && !isMarketplaceWord(a));
   }
   // 6.9.1: the "Marketplace" folder of Messenger. On the real page it is a ROW at the top of the chat list (the word Marketplace, a small shop picture and the time),
   // and the real link is INSIDE that row. 6.9.0 found the row (the outer box) and clicked the box, which does nothing: the click must go to the link inside.
@@ -100,7 +108,7 @@
   const leftSide = (e) => {
     const r = e.getBoundingClientRect();
     const vw = window.innerWidth || 1200;
-    return r.width > 0 && r.height > 0 && r.left + r.width / 2 < Math.min(480, vw * 0.4);
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.left + r.width / 2 < Math.min(480, vw * 0.4);
   };
   const rankOf = (e) => {
     const role = e.getAttribute("role") || "";
@@ -187,6 +195,104 @@
       }
     }
   }
+  // 6.9.2: the customer's rows in the list on screen, whatever they are made of (a link, or a box / button without any address): "Hamid \u00b7 26 kva generator asap".
+  // Only rows with the listing in the title count here (that is how Marketplace chats are written), so a friend with the same name is never taken.
+  // the lines of a row: what is seen, the label, and every little text in it (a background tab may not have drawn the row yet)
+  function linesOf(e) {
+    const out = String(e.innerText || "").split("\n");
+    [e].concat(Array.from(e.querySelectorAll("[aria-label]"))).forEach((x) => x.getAttribute("aria-label") && out.push(x.getAttribute("aria-label")));
+    e.querySelectorAll('[dir="auto"], span').forEach((x) => out.push(x.textContent));
+    return Array.from(new Set(out.map(clean).filter(Boolean))).slice(0, 60);
+  }
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ONLYTIME = /^(now|just now|active.*|\d+\s*[a-z]{1,3})$/i;
+  // "name . listing" of this row, or "". Words in front of the name ("Unread message:") do not matter.
+  function titleOf(e, name) {
+    const nm = clean(name);
+    if (!nm) return "";
+    const re = new RegExp("(?:^|[^\\p{L}\\p{N}])(" + esc(nm).replace(/ /g, "\\s+") + "\\s*[\\u00b7\\u2022\\u2027\\u22c5]\\s*(.+))$", "iu");
+    const lines = linesOf(e);
+    for (const l of lines) {
+      const m = re.exec(l);
+      if (m && !ONLYTIME.test(m[2]) && m[1].length < 160) return clean(m[1]);
+    }
+    // the name, the dot and the listing on lines of their own
+    const seen = String(e.innerText || e.textContent || "").split("\n").map(clean).filter(Boolean);
+    for (let i = 0; i < Math.min(4, seen.length); i++) {
+      if (squash(seen[i]) !== squash(nm) || !/^[\u00b7\u2022]/.test(seen[i + 1] || "")) continue;
+      const rest = clean(seen[i + 1].replace(/^[\u00b7\u2022]\s*/, "") || seen[i + 2]);
+      if (rest && !ONLYTIME.test(rest)) return seen[i] + " \u00b7 " + rest;
+    }
+    return "";
+  }
+  const textOf = (e) => String(e.innerText || "") || String(e.textContent || "");
+  const inChatPane = (e) => {
+    const m = e.closest('[role="main"]');
+    return !!m && m.getBoundingClientRect().left > 150; // the chat itself, not the list
+  };
+  // all the rows of the list on screen (without the Marketplace row itself)
+  function listRows() {
+    const all = Array.from(document.querySelectorAll(CLICKABLE)).filter(
+      (e) => visible(e) && leftSide(e) && !e.closest('[role="banner"]') && !inChatPane(e) && !/\/marketplace\//.test(e.getAttribute("href") || "") && textOf(e).length > 2 && textOf(e).length < 500 && !isMarketplaceWord(e)
+    );
+    return all.filter((c) => !all.some((o) => o !== c && ((c.contains(o) && rankOf(o) <= rankOf(c) && squash(textOf(o)).length * 2 > squash(textOf(c)).length) || (o.contains(c) && rankOf(o) < rankOf(c)))));
+  }
+  function customerRows(job, byText) {
+    if (!job.name) return [];
+    const list = listRows();
+    let rows = list.map((e) => ({ el: e, title: titleOf(e, job.name) })).filter((x) => x.title);
+    if (!rows.length && byText) {
+      // the title is written in a way we do not know: the row that names the customer AND shows the listing or his own message
+      const nm = new RegExp("(^|[^\\p{L}\\p{N}])" + esc(clean(job.name)).replace(/ /g, "\\s+") + "($|[^\\p{L}\\p{N}])", "iu");
+      const said = squash(job.customerText).slice(0, 25);
+      rows = list
+        .filter((e) => {
+          const t = linesOf(e).join(" | ");
+          return nm.test(t) && (sameItem(job, t) || (said.length > 5 && squash(t).includes(said)));
+        })
+        .map((e) => ({ el: e, title: "" }));
+    }
+    if (rows.length > 1) {
+      const it = rows.filter((x) => sameItem(job, x.title || textOf(x.el)));
+      if (it.length) rows = it;
+    }
+    return rows;
+  }
+  // for the status page: how each row looks to the program (N = name in it, D = "name . listing" title, I = listing, T = his message). No names, no texts.
+  function shape(job) {
+    try {
+      return listRows().slice(0, 8).map((e) => {
+        const t = linesOf(e).join(" | ");
+        const said = squash(job.customerText).slice(0, 25);
+        return describe(e).replace(/@.*$/, "@") + (squash(t).includes(squash(job.name)) ? "N" : "") + (titleOf(e, job.name) ? "D" : "") + (sameItem(job, t) ? "I" : "") + (said && squash(t).includes(said) ? "T" : "") + String(e.innerText || "").split("\n").length;
+      }).join(",");
+    } catch (e) {
+      return "?";
+    }
+  }
+  // one row is pressed in another way each time
+  function pressRow(el, n) {
+    const t = pressTarget(el);
+    if (n % 3 === 1) {
+      try {
+        t.click();
+      } catch (e) {
+        /* fine */
+      }
+      return "click";
+    }
+    if (n % 3 === 2) {
+      try {
+        t.focus({ preventScroll: true });
+      } catch (e) {
+        /* fine */
+      }
+      pressEnter(t);
+      return "enter";
+    }
+    press(t);
+    return "press";
+  }
   // short, harmless description of an element (no names, no texts): tag, role, where its link goes
   function describe(el) {
     if (!el) return "none";
@@ -231,6 +337,11 @@
     return NOTFOUND.test(clean(document.title) + " " + clean((main && main.innerText) || "").slice(0, 600));
   }
   // what the page looked like: shown on the status page, so that a chat that cannot be opened can be understood. No names, no message texts.
+  // the rows of the list with a listing in the title: how many, and what the first one is made of (no names)
+  function leftRows() {
+    const r = Array.from(document.querySelectorAll(CLICKABLE)).filter((e) => visible(e) && leftSide(e) && !e.closest('[role="banner"], [role="main"]') && /\S\s*[\u00b7\u2022]\s*\S/.test(String(e.innerText || "").split("\n")[0]));
+    return r.length + (r[0] ? "/" + describe(r[0]) : "");
+  }
   function look() {
     try {
       const rail = Array.from(document.querySelectorAll('a, button, [role="button"], [role="tab"], [role="link"]'))
@@ -239,7 +350,7 @@
         .filter(Boolean);
       return (
         "path=" + location.pathname.slice(0, 40) + " boxes=" + composers().length + " rows=" + document.querySelectorAll('a[href*="/t/"]').length +
-        " nf=" + (notFound() ? 1 : 0) + " mk=" + describe(marketplaceButton()) + " lists=" + document.querySelectorAll('[aria-label^="Messages in conversation"]').length +
+        " main1=" + (document.querySelector('[role="main"] [contenteditable="true"]') ? 1 : 0) + " dots=" + leftRows() + " nf=" + (notFound() ? 1 : 0) + " mk=" + describe(marketplaceButton()) + " lists=" + document.querySelectorAll('[aria-label^="Messages in conversation"]').length +
         " main=" + (document.querySelector('[role="main"]') ? 1 : 0) + " left=" + Array.from(new Set(rail)).slice(0, 10).join("|")
       );
     } catch (e) {
@@ -351,7 +462,20 @@
     let gap = 1500; // a click on a row needs time to open the chat; the folder shows its list sooner
     const trail = [];
     const tid = threadId(job.url);
-    const fail = (reason) => ({ reason: reason, detail: "trail=" + (trail.join(",") || "-") + " " + look(), folder: folderHref() });
+    let rowTries = 0; // presses on the customer's row
+    let picked = ""; // the address of the customer's row
+    const fail = (reason) => ({ reason: reason, detail: "trail=" + (trail.join(",") || "-") + " shape=" + shape(job) + " " + look(), folder: picked || folderHref(), picked: picked });
+    const pick = (el, title, how) => {
+      const id = threadId(el.getAttribute("href"));
+      if (title) job.pickedTitle = title;
+      job.pickedId = id;
+      if (id) {
+        picked = new URL(el.getAttribute("href"), location.href).href;
+        job.url = picked; // from now on this is the customer's address
+      }
+      trail.push(how + "-" + pressRow(el, rowTries++) + ":" + describe(el));
+      gap = 4000;
+    };
     while (Date.now() - start < ms) {
       if (/\/(checkpoint|login|recover)/i.test(location.pathname) || document.querySelector('input[name="pass"]')) return { reason: "login" };
       chat = findChat(job, direct);
@@ -364,16 +488,24 @@
       }
       if ((job.name || tid) && Date.now() - start > (direct ? 6000 : 1000) && Date.now() - clicked > gap) {
         const byId = rowsById(tid);
+        const mine = byId.length ? [] : customerRows(job, !!(opened || !marketplaceCands().length));
+        const heading = () => Array.from(document.querySelectorAll('h1, h2, [role="heading"]')).some((e) => visible(e) && leftSide(e) && /^marketplace$/i.test(clean(e.innerText)));
         const cands = marketplaceCands();
-        // the folder is open when the list changed and the Marketplace row that was pressed is gone (a list that only loaded more rows keeps it)
-        if (sigBefore && !opened && ((rowSig() !== sigBefore && lastEl && (!document.contains(lastEl) || !visible(lastEl))) || !cands.length)) {
-          opened = Date.now(); // the list changed after the press: the folder is open
+        // 6.9.2: any change of the list after a press means that the folder is open. The Marketplace row may stay in the page behind it (seen on the real page), and pressing
+        // it again would shut the folder. It is only pressed again when the customer did not show up for 8 seconds.
+        if (sigBefore && !opened && (rowSig() !== sigBefore || heading() || !cands.length)) {
+          opened = Date.now();
           trail.push("open@" + tries);
+        } else if (opened && cands.length && !heading() && Date.now() - opened > 8000 && !rowTries) {
+          opened = 0;
+          sigBefore = "";
         }
         if (byId.length) {
-          press(byId[0]); // the conversation's own number: exact
-          trail.push("id");
-          gap = 5000;
+          pick(byId[0], titleOf(byId[0], job.name), "id"); // the conversation's own number: exact
+        } else if (mine.length === 1) {
+          pick(mine[0].el, mine[0].title, "row");
+        } else if (mine.length > 1 && (opened || !cands.length)) {
+          return { reason: "samename" };
         } else if (cands.length && !opened) {
           // the folder is not open yet: press it (again, in another way, when the list did not change)
           const el = cands[0];
@@ -395,7 +527,7 @@
           } else press(target);
           trail.push(how + ":" + describe(target));
           if (tries >= 3 && folderHref()) return fail("nochat"); // pressing does not help: the program opens the folder's address itself
-          gap = 2500;
+          gap = 3500;
         } else {
           // by name, in the list that is on screen (after the folder was opened, or when this Messenger has no such folder to open)
           let rows = job.name && (opened || !cands.length) ? rowsNamed(job.name) : [];
@@ -403,15 +535,19 @@
           if (idsOf(rows).size > 1) rows = rows.filter((a) => sameItem(job, String(a.innerText || "").split("\n")[0])); // two customers of this name: the one who asked about this listing
           if (idsOf(rows).size > 1 || (!rows.length && idsOf(rowsNamed(job.name)).size > 1 && (opened || !cands.length))) return { reason: "samename" };
           if (rows[0]) {
-            press(rows[0]);
-            trail.push("name");
-            gap = 5000;
+            pick(rows[0], "", "name");
           } else {
             if (opened && Date.now() - opened > 3000 && scrollList()) trail.push("scroll");
             gap = 1500;
           }
         }
         clicked = Date.now();
+        if (rowTries >= 4 && picked) {
+          await sleep(3000);
+          chat = findChat(job, direct);
+          if (chat) break;
+          return fail("nochat"); // the program opens the customer's own address as a page
+        }
       }
       await sleep(500);
     }
@@ -446,10 +582,10 @@
     const found = await openChat(job, direct, ms > 0 ? Math.min(ms, 60000) : 30000);
     let chat = found.chat;
     if (found.reason === "login" || found.reason === "samename") return { ok: false, reason: found.reason };
-    if (found.reason === "notfound") return { ok: false, reason: "notfound", detail: found.detail || look(), folder: found.folder || "" };
+    if (found.reason === "notfound") return { ok: false, reason: "notfound", detail: found.detail || look(), folder: found.folder || "", picked: found.picked || "" };
     if (!chat) {
       const labels = Array.from(document.querySelectorAll('[aria-label^="Messages"]')).map((e) => e.getAttribute("aria-label").slice(0, 30));
-      return { ok: false, reason: "nochat", detail: (found.detail || look()) + " labels=" + labels.slice(0, 2).join(" ; "), folder: found.folder || "" };
+      return { ok: false, reason: "nochat", detail: (found.detail || look()) + " labels=" + labels.slice(0, 2).join(" ; "), folder: found.folder || "", picked: found.picked || "" };
     }
     await sleep(2500); // older messages load
     chat = findChat(job, direct);
@@ -458,7 +594,7 @@
     if (!chat) {
       const again = await openChat(job, direct, 15000);
       chat = again.chat || null;
-      if (!chat) return { ok: false, reason: again.reason === "notfound" ? "notfound" : "nochat", detail: "lost after it was found: " + (again.detail || look()), folder: again.folder || "" };
+      if (!chat) return { ok: false, reason: again.reason === "notfound" ? "notfound" : "nochat", detail: "lost after it was found: " + (again.detail || look()), folder: again.folder || "", picked: again.picked || "" };
     }
     let composer = chat.composer;
     if (!job.force) {

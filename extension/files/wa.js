@@ -774,6 +774,10 @@ function waNote(msg) {
         outbox.push({ name: name, text: text, item: c.item || "", price: c.price || 0, url: c.url || "", at: now, chat: k, n: cnt });
         dirty = true;
       }
+      if (same && c.url && !old.u) {
+        old.u = c.url; // 6.9.2: the address was not known when the message was first seen
+        dirty = true;
+      }
       if (!same) {
         known[k] = { t: text, at: now, rel: relay ? 1 : 0, nm: name, u: c.url || "", mp: waIsMp(c) ? 1 : 0 };
         if (relay) Object.assign(known[k], { msgs: msgs, cnt: cnt });
@@ -1239,6 +1243,11 @@ async function waJobs() {
 async function waRun(job) {
   let out;
   try {
+    // 6.9.2: a reply without the chat's address: the address noted later for this customer is used
+    if (!job.url && job.name) {
+      const k = (await waGet("waKnown", {}))[String(job.name).trim().toLowerCase()];
+      if (k && k.u) job = Object.assign({}, job, { url: k.u });
+    }
     out = await waTab(() => waSendOnFacebook(job), 240000 + WA_SEND_WAIT_MS + 150000); // the wait for a pause comes on top of the 4 minutes the sending itself had
   } catch (e) {
     out = { ok: false, reason: "tab", detail: String((e && e.message) || e) };
@@ -1349,6 +1358,7 @@ async function waSendOnFacebook(job) {
   const tryUrl = async (url, active, windowId, before, ms, phase) => {
     const o = await waSendTab(job, url, active, windowId, before, ms);
     trail.push(phase + ":" + nameOf(url) + "=" + (o.ok ? "ok" : o.reason || "?") + (!o.ok && o.detail ? " (" + String(o.detail).slice(0, 230) + ")" : ""));
+    if (!o.ok && o.picked) job = Object.assign({}, job, { url: o.picked }); // 6.9.2: the customer's real address, read from the list
     if (!o.ok && o.folder && !urls.includes(o.folder) && urls.length < 3) urls.push(o.folder);
     return o;
   };
