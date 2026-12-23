@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.7.0",
-  "built": "2026-12-23T20:16:22Z",
+  "version": "1.7.1",
+  "built": "2026-12-23T20:36:04Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "bb7320d831e7a151aa901c35e7326c752fa2ef5024f30768c42319b8bed171ed",
+      "sha256": "249182a01164b81a5f7af87e5c5cdbd3344a80a7a66dfca624cecfb1501b2420",
       "size": 6
     },
     {
@@ -76,8 +76,8 @@
     },
     {
       "path": "page.html",
-      "sha256": "1dd7021c02cabb6bfaf81bcbb3a5a794b001789c65c2b44653b1e4938753f675",
-      "size": 152428
+      "sha256": "d7d3258c507043294f93a07dc074efcaaf60980290df59d669de318581fc2687",
+      "size": 153661
     },
     {
       "path": "replies.json",
@@ -86,7 +86,7 @@
     },
     {
       "path": "server.js",
-      "sha256": "09f33e3e5ccbe1fa512232c67a56dbff4c376253d2b014a71fecd8b3f357de9a",
+      "sha256": "aeaf3742ed3513487132f18711123c2f00cf659474bb1d1afa057dc7a08a8379",
       "size": 47853
     },
     {
@@ -109,5 +109,5 @@
     "defaults.json"
   ],
   "delete": [],
-  "note": "Blue Keys look and Delete (one by one and Clear all) for chats"
+  "note": "The four number tiles stay visible on short windows; numbers and list refresh when the window is resized"
 }

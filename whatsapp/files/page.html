@@ -794,6 +794,33 @@ dialog::backdrop{background:rgba(4,9,26,.5)}
 .btn.del:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #7F1D1D}
 .btn.del:disabled{filter:grayscale(.5) brightness(.9);color:#fff}
 dialog p.small{margin-top:10px;font-size:12.5px;color:var(--mu)}
+/* ----- short laptop screens: the four number tiles stay (smaller), never hidden ----- */
+@media(max-height:790px){
+  .top{height:54px}
+  .shell{gap:12px;padding:14px 24px 4px}
+  .view{gap:20px}
+  .tiles{display:grid;gap:22px}
+  .tile{min-height:54px;padding:0 12px;gap:10px;border-radius:16px}
+  .tile .chip{display:flex;width:34px;height:34px;border-radius:11px}
+  .tile .chip svg{width:18px;height:18px}
+  .tile small{font-size:10px;margin-bottom:1px}
+  .tile .v b{font-size:22px}
+  .tile .v span{font-size:11px}
+}
+@media(max-height:660px){
+  .shell{gap:10px;padding-top:12px}
+  .view{gap:18px}
+  .tile{min-height:46px}
+  .tile .chip{width:30px;height:30px;border-radius:10px}
+  .tile .chip svg{width:16px;height:16px}
+  .tile .v b{font-size:20px}
+}
+@media(max-width:1000px){
+  .tiles{gap:16px}
+  .tile .chip{display:flex;width:30px;height:30px}
+  .tile .chip svg{width:16px;height:16px}
+  .tile{padding:0 10px;gap:8px}
+}
 
 </style></head><body>
 <header class="top">
@@ -1588,6 +1615,10 @@ setInterval(refreshStatus, 3000); setInterval(refresh, 2000);
 setInterval(() => { if (tab === 'status') loadUpdate(); }, 10000);
 setInterval(() => { if (tab === 'messages' && rows.length) { drawTiles(); drawList(); if (detail && !detail.replied && !detail.muted && compose.tl) { const st = document.querySelector('.ch .st.wait,.ch .st.late'); if (st) { const late = Date.now() - lastCustomerAt(detail) > LATE; st.textContent = 'Waiting ' + dur(lastCustomerAt(detail)); st.className = 'st ' + (late ? 'late' : 'wait'); } } } }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+// making the window bigger or smaller, or coming back to it, loads the numbers and the list fresh at once
+let wakeT = 0;
+const wake = () => { clearTimeout(wakeT); wakeT = setTimeout(() => { lastV = ''; refresh(); }, 250); };
+window.addEventListener('resize', wake); window.addEventListener('focus', wake);
 </script><script>(function(){var seg=document.getElementById('themeSeg'),btn=document.getElementById('themeBtn');
 function pref(){return document.documentElement.getAttribute('data-pref')||'auto'}
 function paint(){var pf=pref(),res=window.mmResolved(pf);if(seg)seg.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-checked',b.getAttribute('data-mode')===pf?'true':'false')});
