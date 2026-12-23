@@ -1,4 +1,4 @@
-version=3.11.0.0
+version=3.13.0.0
 file=Office-Network-Manager.exe
-sha256=8ca2f2fb9bacde1d92784262400761748a2df5ae715ef2def87215fe28344dce
-size=1186304
+sha256=92abf2c9c8c4e428f502523d67a46e777e90e630fa1b7184bedf273a2c255676
+size=1189888
