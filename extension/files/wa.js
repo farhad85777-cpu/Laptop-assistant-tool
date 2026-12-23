@@ -4,6 +4,8 @@ const WA_PORT = 3777;
 const waBusy = new Set(); // tabs that are sending right now (never refreshed meanwhile)
 let waQueue = Promise.resolve(); // storage changes one at a time
 let waSending = Promise.resolve(); // one reply at a time in this profile
+const waShared = new Set(); // 6.9.3: of these, the ones that belong to the PERSON (the open chat is used): their customers are still reported
+const waWithdrawn = new Set(); // replies taken back from a page that did not answer in time: it may not press Enter any more
 const waPressed = new Set(); // jobs for which Enter was pressed
 const waLocked = (fn) => {
   const p = waQueue.then(fn, fn);
@@ -774,12 +776,12 @@ function waNote(msg) {
         outbox.push({ name: name, text: text, item: c.item || "", price: c.price || 0, url: c.url || "", at: now, chat: k, n: cnt });
         dirty = true;
       }
-      if (same && c.url && !old.u) {
+      if (same && c.url && !old.u && old.it && old.it === c.item) {
         old.u = c.url; // 6.9.2: the address was not known when the message was first seen
         dirty = true;
       }
       if (!same) {
-        known[k] = { t: text, at: now, rel: relay ? 1 : 0, nm: name, u: c.url || "", mp: waIsMp(c) ? 1 : 0 };
+        known[k] = { t: text, at: now, rel: relay ? 1 : 0, nm: name, u: c.url || "", it: c.item || "", mp: waIsMp(c) ? 1 : 0 };
         if (relay) Object.assign(known[k], { msgs: msgs, cnt: cnt });
         dirty = true;
       }
@@ -1246,14 +1248,15 @@ async function waRun(job) {
     // 6.9.2: a reply without the chat's address: the address noted later for this customer is used
     if (!job.url && job.name) {
       const k = (await waGet("waKnown", {}))[String(job.name).trim().toLowerCase()];
-      if (k && k.u) job = Object.assign({}, job, { url: k.u });
+      // two customers can have the same name: only when it is the same message about the same listing
+      if (k && k.u && k.it && job.item && waAlnum(k.it) === waAlnum(job.item) && job.customerText && waSameText(k.t, job.customerText)) job = Object.assign({}, job, { url: k.u });
     }
     out = await waTab(() => waSendOnFacebook(job), 240000 + WA_SEND_WAIT_MS + 150000); // the wait for a pause comes on top of the 4 minutes the sending itself had
   } catch (e) {
     out = { ok: false, reason: "tab", detail: String((e && e.message) || e) };
   }
   await chrome.storage.local.set({ waLast: { at: Date.now(), ok: !!out.ok, reason: out.reason || "", detail: String(out.detail || "").slice(0, 900) } });
-  waDbg({}, "Reply #" + (job.code || "?") + (out.ok ? " sent on Facebook" : " not sent: " + (out.reason || "?") + (out.detail ? " (" + String(out.detail).slice(0, 900) + ")" : "")));
+  waDbg({}, "Reply #" + (job.code || "?") + (out.ok ? " sent on Facebook" + (out.how === "open" ? " (in the chat that was open)" : "") : " not sent: " + (out.reason || "?") + (out.detail ? " (" + String(out.detail).slice(0, 900) + ")" : "")));
   await waLocked(async () => chrome.storage.local.set({ waResults: (await waGet("waResults", [])).concat([Object.assign({ id: job.id }, out)]).slice(-30) }));
   await waFlush();
 }
@@ -1347,7 +1350,40 @@ async function waSendTab(job, url, active, windowId, before, ms) {
   }
   return out;
 }
+// 6.9.3: the customer's chat is already open in a tab: the answer is typed there (no new tab, no page to load). null = not possible, the usual way follows.
+// The usual way only follows when Enter was NOT pressed, so an answer can never go twice.
+async function waSendInOpenChat(job) {
+  let tabs = [];
+  try {
+    tabs = (await chrome.tabs.query({ url: FB_URLS })).filter((t) => !t.discarded && t.status !== "loading" && !waBusy.has(t.id));
+  } catch (e) {
+    return null;
+  }
+  const asked = await Promise.all(tabs.map((t) => waWithin(3000, chrome.tabs.sendMessage(t.id, { type: "waOpenChat", job: job }), null).catch(() => null)));
+  const open = tabs.filter((t, i) => asked[i] && asked[i].open === true).sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+  if (!open.length) return null;
+  const id = open[0].id;
+  waBusy.add(id); // this tab is not refreshed meanwhile
+  waShared.add(id);
+  let out = null;
+  try {
+    out = await waWithin(90000, chrome.tabs.sendMessage(id, { type: "waSendOpen", job: Object.assign({}, job, { pressId: job.id + "@open" }) }), null).catch(() => null);
+  } finally {
+    waBusy.delete(id);
+    waShared.delete(id);
+  }
+  if (out && out.ok) return Object.assign({}, out, { how: "open" });
+  if (waPressed.has(job.id + "@open")) return out || { ok: true, unconfirmed: true, how: "open" };
+  if (out && out.reason === "already") return out;
+  if (!out) {
+    waWithdrawn.add(job.id + "@open"); // no answer: from now on that page cannot send it any more
+  }
+  waDbg({}, "The customer's chat is open here, but " + (out && out.reason === "openbusy" ? "somebody is writing in it" : "it could not be used (" + ((out && out.reason) || "no answer") + ")") + ": the reply goes through a tab of its own");
+  return null;
+}
 async function waSendOnFacebook(job) {
+  const inOpen = await waSendInOpenChat(job);
+  if (inOpen) return inOpen;
   // 6.8.0: the old Marketplace inbox address is gone (Facebook answers "Page not found" there); the Messenger list finds the Marketplace chat itself
   // 6.9.1: when the Marketplace folder cannot be pressed on the page, the page hands back the folder's own address and that is opened as one more page (at most 3 pages in all).
   // Every page's result goes into one line for the status page, so that it can be seen what each of them did.

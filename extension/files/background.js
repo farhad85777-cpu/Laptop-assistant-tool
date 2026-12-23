@@ -1,4 +1,4 @@
-// Marketplace Monitor 6.9.2 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+// Marketplace Monitor 6.9.3 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
 importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js");
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -617,7 +617,7 @@ async function info() {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return;
   if (msg.type === "count") {
-    if (sender && sender.tab && waBusy.has(sender.tab.id)) msg.ownTab = true;
+    if (sender && sender.tab && waBusy.has(sender.tab.id) && !waShared.has(sender.tab.id)) msg.ownTab = true;
     onPageCount(msg, sender).catch((e) => console.error(e));
   } else if (msg.type === "act") {
     serial(() => addActivity(msg)).catch(() => {});
@@ -696,8 +696,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     waInfo().then(sendResponse);
     return true;
   } else if (msg.type === "waPressing") {
-    waPressed.add(msg.id); // from here on the reply may have gone: it is never tried again
-    sendResponse({ ok: true });
+    if (waWithdrawn.has(msg.id)) sendResponse({ ok: false }); // 6.9.3: this page was too slow and the reply already goes another way: Enter must not be pressed here
+    else {
+      waPressed.add(msg.id); // from here on the reply may have gone: it is never tried again
+      sendResponse({ ok: true });
+    }
+  } else if (msg.type === "waSleep") {
+    // 6.9.3: Chrome slows the clock of a tab that is long in the background to one tick a minute; the worker's clock is not slowed
+    setTimeout(() => sendResponse({ ok: true }), Math.max(0, Math.min(5000, Number(msg.ms) || 0)));
+    return true;
   } else if (msg.type === "test") {
     identity()
       .then((id) => call("/api/report", "POST", () => Object.assign({ test: true }, id)))
@@ -895,7 +902,7 @@ function onTabTitle(tab) {
       }
     }
     await waLookedLowerMsg(waBarMsg(info, titleCount(tab.title))); // messages that were read: the remembered icon number follows it down (an open Messenger panel hides the number: the title still counts it)
-    const msg = Object.assign({ chats: [], rows: [], fbState: "" }, info || {}, { type: "count", ownTab: waBusy.has(tab.id) });
+    const msg = Object.assign({ chats: [], rows: [], fbState: "" }, info || {}, { type: "count", ownTab: waBusy.has(tab.id) && !waShared.has(tab.id) });
     msg.count = u.total;
     lastTitleReport = Date.now();
     await handleCount(msg);

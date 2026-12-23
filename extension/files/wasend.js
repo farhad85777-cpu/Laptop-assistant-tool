@@ -5,7 +5,18 @@
   const low = (s) => clean(s).toLowerCase();
   // letters and digits only: Facebook may draw emojis as pictures and split lines
   const squash = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sleep = (ms) =>
+    new Promise((r) => {
+      setTimeout(r, ms);
+      // 6.9.3: in a tab that is long in the background Chrome's clock ticks once a minute: the worker's clock helps
+      if (document.hidden) {
+        try {
+          Promise.resolve(chrome.runtime.sendMessage({ type: "waSleep", ms: ms })).then((x) => x && x.ok && r(), () => {});
+        } catch (e) {
+          /* the page's own clock does it */
+        }
+      }
+    });
   const visible = (e) => e.getClientRects().length > 0;
 
   function isComposer(el) {
@@ -42,8 +53,14 @@
     if (!title || !job.name) return false;
     const words = (t) => low(t).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1);
     const mine = words(job.name);
-    if (!mine.length || !words(title).length || words(title).some((w) => mine.includes(w))) return false;
-    const said = squash(job.customerText);
+    if (!mine.length || !words(title).length || squash(title) === squash(job.name)) return false;
+    // only a part of the name fits ("Hamid" / "Hamid Mehmood"): the listing or the customer's own message must be there too
+    if (words(title).some((w) => mine.includes(w))) {
+      if (!job.item && !job.customerText) return false;
+      const pane = list.closest('[role="main"]') || list;
+      if (sameItem(job, list.getAttribute("aria-label")) || sameItem(job, pane.innerText)) return false;
+    }
+    const said = squash(job.customerText).slice(0, 25);
     return !(said && squash(list.innerText).includes(said));
   }
   function findChat(job, direct) {
@@ -596,6 +613,11 @@
       chat = again.chat || null;
       if (!chat) return { ok: false, reason: again.reason === "notfound" ? "notfound" : "nochat", detail: "lost after it was found: " + (again.detail || look()), folder: again.folder || "", picked: again.picked || "" };
     }
+    return deliver(job, chat, () => findChat(job, direct));
+  }
+
+  // types the answer into this chat and sends it. "find" looks the same chat up again (Facebook redraws its pages)
+  async function deliver(job, chat, find) {
     let composer = chat.composer;
     if (!job.force) {
       const answered = employeeAnswer(chat.list, job);
@@ -603,14 +625,29 @@
     }
     if (left(composer)) return { ok: false, reason: "draft" };
 
+    const needle = squash(job.text);
+    const before = count(squash(chat.list.textContent), needle);
+    const inList = () => {
+      const c = find();
+      return !!c && !!needle && count(squash(c.list.textContent), needle) > before;
+    };
     type(composer, job.text);
     await sleep(800);
+    // 6.9.3: the person pressed Enter in this very moment: our words have gone already. Never a second time.
+    if (!left(composer) && (await waitFor(inList, 3000))) return { ok: true };
+    // the person typed a letter in between: our words are taken out, theirs stay
+    if (job.pressId && squash(composer.innerText) !== needle && String(composer.innerText).includes(job.text)) {
+      const rest = String(composer.innerText).replace(job.text, "");
+      empty(composer);
+      if (clean(rest)) type(composer, rest);
+      return { ok: false, reason: "openbusy" };
+    }
     if (squash(composer.innerText) !== squash(job.text) || !left(composer)) {
       empty(composer);
       return { ok: false, reason: "type" };
     }
     // still the same conversation? (the box itself may have been redrawn by Facebook: then the new box of the SAME conversation is used)
-    const now = findChat(job, direct);
+    const now = find();
     if (!now) {
       empty(composer);
       return { ok: false, reason: "type", detail: look() };
@@ -624,9 +661,16 @@
       composer = now.composer;
       chat = now;
     }
-    const needle = squash(job.text);
-    const before = count(squash(chat.list.textContent), needle);
-    await chrome.runtime.sendMessage({ type: "waPressing", id: job.id });
+    let may = null;
+    try {
+      may = await chrome.runtime.sendMessage({ type: "waPressing", id: job.pressId || job.id });
+    } catch (e) {
+      may = { ok: false }; // the extension was renewed meanwhile: nobody would know that it was sent
+    }
+    if (may && may.ok === false) {
+      empty(composer);
+      return { ok: false, reason: "type", detail: "taken back" };
+    }
     pressEnter(composer);
     let gone = await waitFor(() => !left(composer), 2500);
     if (!gone) {
@@ -638,7 +682,7 @@
       empty(composer);
       return { ok: false, reason: "nosend" };
     }
-    const list = () => (document.contains(chat.list) ? chat.list : (findChat(job, direct) || {}).list);
+    const list = () => (document.contains(chat.list) ? chat.list : (find() || {}).list);
     const seen = await waitFor(() => !!list() && (needle ? count(squash(list().textContent), needle) > before : true), 12000);
     await sleep(2500);
     const l = list();
@@ -648,11 +692,78 @@
     return seen ? { ok: true } : { ok: true, unconfirmed: true };
   }
 
+  // ---------- 6.9.3: the customer's chat is already open in a tab of the person: the answer goes in there ----------
+  let handAt = 0; // when a real hand last typed or pressed here
+  ["keydown", "pointerdown", "input", "paste"].forEach((t) => document.addEventListener(t, (e) => { if (e.isTrusted && !delivering) handAt = Date.now(); }, true));
+  let delivering = false;
+  // the open chat of exactly this customer, or null. Stricter than findChat: this page was not opened by us, so a name alone is never enough.
+  function openNow(job) {
+    if (!job.name && !threadId(job.url)) return null;
+    const tid = threadId(job.url);
+    const here = threadId(location.href);
+    const said = squash(job.customerText).slice(0, 40);
+    const hits = [];
+    composers().forEach((c) => {
+      const list = listOf(c);
+      if (!list) return;
+      const main = c.closest('[role="main"]');
+      if (tid && main && here) {
+        // both addresses are known: they decide
+        if (tid === here && !otherPerson(job, list)) hits.push({ composer: c, list: list });
+        return;
+      }
+      const label = clean((list.getAttribute("aria-label") || "").replace(/^Messages in conversation\s*(with|titled)?\s*/i, ""));
+      if (!job.name || squash(nameOf(list)) !== squash(job.name)) return;
+      // no address to compare: the name, the listing and the customer's own message must all be there
+      let box = main || list.parentElement;
+      for (let i = 0; !main && i < 8 && box && !box.contains(c); i++) box = box.parentElement;
+      const title = sameItem(job, label) || (box && sameItem(job, box.innerText));
+      if (!title || said.length < 2 || !squash(list.innerText).includes(said)) return;
+      if (customerRows(job).length > 1) return; // two customers of this name for this listing
+      hits.push({ composer: c, list: list });
+    });
+    return hits.length === 1 ? hits[0] : null;
+  }
+  // somebody is writing here: up to 20 seconds of waiting, their words are never touched
+  async function sendOpen(job) {
+    const free = () => {
+      const c = openNow(job);
+      return c && !left(c.composer) && Date.now() - handAt > 4000 ? c : null;
+    };
+    if (!openNow(job)) return { ok: false, reason: "notopen" };
+    const chat = await waitFor(free, 20000);
+    if (!chat) return { ok: false, reason: openNow(job) ? "openbusy" : "notopen" };
+    const was = document.activeElement;
+    delivering = true;
+    try {
+      return await deliver(job, chat, () => openNow(job));
+    } finally {
+      delivering = false;
+      try {
+        const f = document.activeElement;
+        if (was && was !== document.body && document.contains(was) && (!f || f === document.body || f === chat.composer)) was.focus({ preventScroll: true });
+      } catch (e) {
+        /* fine */
+      }
+    }
+  }
+
   try {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!msg) return;
       if (msg.type === "waReady") sendResponse({ ready: true });
-      else if (msg.type === "waRead") {
+      else if (msg.type === "waOpenChat") {
+        let open = false;
+        try {
+          open = !!openNow(msg.job);
+        } catch (e) {
+          open = false;
+        }
+        sendResponse({ open: open });
+      } else if (msg.type === "waSendOpen") {
+        sendOpen(msg.job).then(sendResponse, (e) => sendResponse({ ok: false, reason: "type", detail: String((e && e.message) || e) }));
+        return true;
+      } else if (msg.type === "waRead") {
         readAd(msg.job, msg.direct).then(sendResponse, () => sendResponse({ price: 0, item: "" }));
         return true;
       } else if (msg.type === "waSend") {
