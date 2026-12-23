@@ -1,4 +1,4 @@
-// Marketplace Monitor 6.6.25 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+// Marketplace Monitor 6.7.0 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
 importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js");
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -316,6 +316,49 @@ async function handleCount(msg) {
   waNote(msg).catch(() => {});
 }
 
+// 6.6.27: do all the Facebook tabs that show a number say (their top bar) that there is no message? A tab that does not answer (asleep, loading) counts as "cannot tell".
+// 6.6.28: also gives the number on the Messenger icon (null = could not be read on every tab) and lets the remembered icon number follow the messages that were read.
+let WA_BAR_SCAN_MS = 3000; // a page that does not answer (frozen) must not hold the minute check back: all tabs are asked at the same time and wait at most this long
+async function waBarScan(tabs) {
+  const asked = tabs.filter((t) => titleCount(t.title) > 0);
+  const got = await Promise.all(
+    asked.map(async (t) => {
+      let info = null;
+      try {
+        info = await waWithin(WA_BAR_SCAN_MS, chrome.tabs.sendMessage(t.id, { type: "collect" }), null);
+      } catch (e) {
+        info = null;
+      }
+      return { own: titleCount(t.title), info: info };
+    })
+  );
+  let quiet = true;
+  let msg = 0;
+  let known = true;
+  let silent = false; // a tab that gave no answer at all (its page script is gone or not there yet)
+  for (const g of got) {
+    if (!g.info) silent = true;
+    const est = waBarMsg(g.info, g.own);
+    if (est !== null) msg = Math.max(msg, est);
+    else known = false;
+    if (est !== 0) quiet = false;
+  }
+  const any = got.length > 0;
+  const out = { quiet: any && quiet, msg: any && known ? msg : null, silent: silent };
+  waBarSeen(out.msg);
+  await waLookedLowerMsg(out.msg);
+  return out;
+}
+// 6.6.30: the extension was updated a short time ago: the Facebook tabs that were open still have the old (dead) page script until they are refreshed (update.js does that a few at a time),
+// so their top bar cannot be read yet; Messenger is not opened on a guess in that time
+async function waJustUpdated() {
+  try {
+    const u = (await chrome.storage.local.get("mmUpdated")).mmUpdated;
+    return !!(u && u.to === VERSION && Date.now() - (Number(u.at) || 0) < 20 * 60000);
+  } catch (e) {
+    return false;
+  }
+}
 // Once a minute: "this Chrome profile is alive" plus how many Facebook tabs are open and whether Chrome put them to sleep.
 async function beat() {
   let fbTabs;
@@ -332,7 +375,34 @@ async function beat() {
     try {
       const sw = await tabState();
       const top = Math.max.apply(null, Object.values(sw).map((x) => x.count || 0).concat([0]));
-      if ((top > 0 || (await waPending())) && !tabs.some((t) => /\/messages|messenger\.com|marketplace\/inbox/.test(t.url || ""))) waSweep(false).catch(() => {});
+      // 6.6.26: a number that Messenger was already looked at for does not open Messenger again (it may only be notifications); a customer who waits for an answer still does
+      // 6.6.27: when every Facebook tab that shows a number says (top bar) "no message", only the 12-hour safety look remains
+      let worth = await waWorthLook(top);
+      let risen = false; // 6.6.30: the number on the Messenger icon is above the one that was looked at
+      // a tab that shows a number but is still loading has not drawn its top bar yet: wait for the next round (a minute) instead of opening Messenger on a guess
+      // 6.6.30: ...and a number that is only the memory of a number that has just gone from the title (the blink filter keeps it for a while) is nothing to look at
+      if (!tabs.some((t) => titleCount(t.title) > 0)) worth = false;
+      else if (tabs.some((t) => titleCount(t.title) > 0 && t.status === "loading")) worth = false;
+      else if (top > 0) {
+        const sc = await waBarScan(tabs);
+        worth = await waWorthLook(top, sc.quiet, sc.msg);
+        risen = !sc.quiet && typeof sc.msg === "number" && sc.msg > 0 && sc.msg > (await waLookedGet()).msg;
+        if (worth && sc.silent && (await waJustUpdated())) worth = false;
+      }
+      if ((worth || (await waPending())) && !tabs.some((t) => /\/messages|messenger\.com|marketplace\/inbox/.test(t.url || ""))) {
+        // 6.6.30: a new message (the icon number went up) does not wait for the next look in 3 hours, but only when the last look worked (it set the next look hours away,
+        // a look that failed: an hour at most, see waFailed): a look that keeps failing cannot repeat every minute
+        let force = false;
+        if (risen) {
+          try {
+            force = (Number((await chrome.storage.local.get("waSweepDueAt")).waSweepDueAt) || 0) - Date.now() > 90 * 60000;
+          } catch (e) {
+            force = false;
+          }
+        }
+        if (force) waBarNote = " (Messenger icon " + (await waLookedGet()).msg + " -> up)";
+        waSweep(force).catch(() => {});
+      }
     } catch (e) {
       /* optional */
     }
@@ -778,6 +848,7 @@ function onTabTitle(tab) {
   return serial(async () => {
     const u = await updateTab(tab.id, titleCount(tab.title), tab.status !== "complete");
     if (!u.changed) return;
+    await waLookedLower(u.total); // notifications were cleared: the number that was looked at follows it down
     let info = null;
     try {
       info = await waWithin(15000, chrome.tabs.sendMessage(tab.id, { type: "collect" }), null); // a frozen page must never stop the others
@@ -786,7 +857,44 @@ function onTabTitle(tab) {
     }
     // the page shows a new number but no unread chat (home, Marketplace dashboard...): look into Messenger ourselves
     // 6.6.18: only when the number went UP (a new message or notification), not when it goes down or blinks
-    if (u.rose && u.total > 0 && !waBusy.has(tab.id) && info && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) waSweep(true).catch(() => {});
+    // 6.6.26: ...and only when the number is above the one Messenger was already looked at for (the number also counts notifications)
+    // 6.6.27: ...and not when the top bar of the page shows that the Messenger icon has no number and the bell explains the number in the title
+    // 6.6.30: the title number is kept by the blink filter for a while after it has gone, so a new message can arrive as a number that is not "above" it: the number on the
+    // Messenger icon above the one that was looked at counts as a new message on its own
+    const est0 = waBarMsg(info, titleCount(tab.title));
+    if (!u.rose && est0 > 0 && titleCount(tab.title) > 0 && !waBusy.has(tab.id) && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) {
+      waBarSeen(est0);
+      if (est0 > (await waLookedGet()).msg) {
+        waBarNote = waBarText(info);
+        waSweep(true).catch(() => {});
+      }
+    }
+    if (u.rose && u.total > 0 && !waBusy.has(tab.id) && info && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) {
+      const own = titleCount(tab.title);
+      let quiet = waBarQuiet(info, own);
+      for (let again = 0; again < 2 && !quiet && waBarLag(info, own); again++) {
+        // the title may be a moment ahead of the icons, or the page is still drawing its top bar: read the page again before calling the number a message
+        await new Promise((r) => setTimeout(r, WA_BAR_RETRY_MS));
+        let next = null;
+        try {
+          next = await waWithin(15000, chrome.tabs.sendMessage(tab.id, { type: "collect" }), null);
+        } catch (e) {
+          next = null;
+        }
+        if (!next || !next.bar) break;
+        info = Object.assign({}, info, { bar: next.bar });
+        quiet = waBarQuiet(info, own);
+      }
+      const bmsg = waBarMsg(info, own);
+      waBarSeen(bmsg);
+      if (await waWorthLook(u.total, quiet, bmsg)) {
+        waBarNote = waBarText(info);
+        waSweep(true).catch(() => {});
+      } else if (quiet && (await waWorthLook(u.total, false))) {
+        await waDbg({}, "Facebook shows the number " + u.total + " but no message" + waBarText(info) + ": Messenger not opened");
+      }
+    }
+    await waLookedLowerMsg(waBarMsg(info, titleCount(tab.title))); // messages that were read: the remembered icon number follows it down (an open Messenger panel hides the number: the title still counts it)
     const msg = Object.assign({ chats: [], rows: [], fbState: "" }, info || {}, { type: "count", ownTab: waBusy.has(tab.id) });
     msg.count = u.total;
     lastTitleReport = Date.now();

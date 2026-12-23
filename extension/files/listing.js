@@ -702,6 +702,27 @@
   .go{background:#16a34a;box-shadow:0 8px 20px rgba(22,163,74,.3)}.go:hover{background:#15803d}
   .go.green{background:#15803d;box-shadow:0 8px 20px rgba(21,128,61,.28)}.go.green:hover{background:#166534}
   .prog i{background:linear-gradient(90deg,#4ade80,#16a34a)}
+  /* 6.7.0: warm 3D look (colours and raised keys only) */
+  .fab{background:linear-gradient(180deg,#dd5c0e,#b23f09);border:0;box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 4px 0 #8f3207,0 14px 28px rgba(194,65,12,.42)}
+  .panel{border-color:#ebd7bc;box-shadow:0 6px 0 #ebd7bc,0 26px 60px rgba(92,52,16,.3)}
+  .hd{background:#fff8ef;color:#2b1b10;border-bottom:1px solid #ebd7bc}
+  .hd img{box-shadow:none;filter:drop-shadow(0 3px 4px rgba(143,50,7,.35))}
+  .hd small{color:#6b5646}
+  .lib{border:0;background:linear-gradient(180deg,#fff,#f7ebdb);color:#5c4636;box-shadow:inset 0 1px 0 #fff,0 3px 0 #e3cdb0}.lib:hover{background:linear-gradient(180deg,#fff,#f7ebdb)}
+  .x{background:linear-gradient(180deg,#fff,#f7ebdb);color:#5c4636;box-shadow:inset 0 1px 0 #fff,0 2px 0 #e3cdb0}.x:hover{background:#fff3e3}
+  .tabs{background:#fff8ef;border-bottom:1px solid #ebd7bc}
+  .tabs button{color:#6b5646}.tabs button:hover{color:#2b1b10}
+  .tabs button[aria-selected="true"]{color:#9a3412;border-bottom-color:#ea580c}
+  .chip{background:#ffebd3;color:#7c2d12}
+  .card{background:#fff8ef;border-color:#ebd7bc}
+  .card .p{color:#9a3412}
+  select:focus{border-color:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.22)}
+  .pill[aria-pressed="true"]{background:linear-gradient(180deg,#dd5c0e,#b23f09);border-color:#b23f09}
+  .go{background:linear-gradient(180deg,#dd5c0e,#b23f09);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 4px 0 #8f3207,0 12px 18px rgba(194,65,12,.34)}.go:hover{background:linear-gradient(180deg,#e56a1a,#b23f09)}
+  .go:active{transform:translateY(3px);box-shadow:0 1px 0 #8f3207}
+  .go.green{background:linear-gradient(180deg,#b9480d,#8a3207);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 4px 0 #5f2205,0 12px 18px rgba(138,50,7,.34)}.go.green:hover{background:linear-gradient(180deg,#c4520f,#8a3207)}
+  .prog i{background:linear-gradient(90deg,#fdba74,#ea580c)}
+  .foot a{color:#9a3412}
   .hd{cursor:grab;user-select:none;-webkit-user-select:none}.hd button{cursor:pointer}.fab{cursor:grab;user-select:none;-webkit-user-select:none}
   .num{background:#ecfdf3;color:#067647}
   .cp{color:#067647}

@@ -190,7 +190,16 @@ async function ntAllTabs() {
 }
 // targetId: the window that has just opened (null = look at all). allowCreate: a tab may be made (not in the very first look: Chrome
 // may still be restoring the old tabs). noWeb: a window that shows an ordinary website is left alone.
-async function ntEnsure(targetId, allowCreate, noWeb) {
+// 6.6.26: two start-up timers (the browser-start event and the first-run check of this script) fire at the same moment and used to make TWO start-page tabs: both looked,
+// both saw "no Facebook tab", both opened one. The looks now run one after the other, so the second one sees the tab the first one has opened.
+let ntEnsureChain = Promise.resolve();
+function ntEnsure(targetId, allowCreate, noWeb) {
+  const run = () => ntEnsureOne(targetId, allowCreate, noWeb);
+  const p = ntEnsureChain.then(run, run);
+  ntEnsureChain = p.catch(() => {});
+  return p;
+}
+async function ntEnsureOne(targetId, allowCreate, noWeb) {
   try {
     const cur = await ntAllTabs();
     let sent = false;

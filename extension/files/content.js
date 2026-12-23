@@ -300,6 +300,63 @@
     }
   }
 
+  // 6.6.27: the red numbers on the Facebook top bar. The number in the tab title is the Messenger number and the bell number added together,
+  // so on its own it cannot tell a message from a notification. msg / bell: a number (0 = the icon was found and shows no number), or null = the icon was not found / cannot be read.
+  function readBar() {
+    const out = { msg: null, bell: null };
+    try {
+      const vw = window.innerWidth || 1200;
+      const inBar = (el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top > -5 && r.top < 120 && r.left > vw * 0.3;
+      };
+      const iconLabel = /^(messenger|notifications)\b/i;
+      const findIcon = (re) => {
+        const all = document.querySelectorAll("[aria-label]");
+        for (let i = 0; i < all.length; i++) {
+          const lab = String(all[i].getAttribute("aria-label") || "");
+          if (re.test(lab) && !/conversation|marketplace/i.test(lab) && inBar(all[i])) return all[i];
+        }
+        return null;
+      };
+      // the number on one icon: inside the icon, or beside it (same parent) when the parent holds no other top-bar icon
+      const readBadge = (btn, own) => {
+        const lab = String(btn.getAttribute("aria-label") || "");
+        const lm = lab.match(/(\d+)(\+?)\s*(?:unread|new)/i);
+        if (lm) return lm[2] ? null : parseInt(lm[1], 10);
+        const scan = (root) => {
+          const els = root.querySelectorAll("span,div");
+          for (let i = 0; i < els.length; i++) {
+            const el = els[i];
+            if (el.children && el.children.length) continue;
+            const t = clean(el.textContent);
+            if (!/^\d{1,3}\+?$/.test(t)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.width <= 40 && r.height <= 40) return t.slice(-1) === "+" ? null : parseInt(t, 10);
+          }
+          return 0;
+        };
+        let n = scan(btn);
+        if (n === 0 && btn.parentElement) {
+          const par = btn.parentElement;
+          let others = 0;
+          const labs = par.querySelectorAll("[aria-label]");
+          for (let i = 0; i < labs.length; i++) if (labs[i] !== btn && iconLabel.test(String(labs[i].getAttribute("aria-label") || "")) && !btn.contains(labs[i])) others++;
+          if (!others) n = scan(par);
+        }
+        return n;
+      };
+      const m = findIcon(/^messenger\b/i);
+      const b = findIcon(/^notifications\b/i);
+      if (m) out.msg = readBadge(m);
+      if (b) out.bell = readBadge(b);
+    } catch (e) {
+      out.msg = null;
+      out.bell = null;
+    }
+    return out;
+  }
+
   // The background (which never sleeps) asks for the details as soon as the tab title changes.
   try {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -307,7 +364,7 @@
       if (!account || !account.name) account = detectAccount() || account;
       const count = readCount();
       // chats are read even when the blinking title shows no number at this moment
-      const out = { count: count, chats: collectChats(), rows: repliedRows(), fbState: detectState(), list: document.querySelectorAll('a[href*="/t/"]').length };
+      const out = { count: count, chats: collectChats(), rows: repliedRows(), fbState: detectState(), list: document.querySelectorAll('a[href*="/t/"]').length, bar: readBar() };
       if (account && account.name) {
         out.accountName = account.name;
         out.accountId = account.id;

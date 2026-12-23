@@ -1,18 +1,28 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.6.25",
-  "built": "2026-12-23T14:57:42Z",
+  "version": "6.7.0",
+  "built": "2026-12-23T17:54:06Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "c21665a8ad026c62a4cc4fcb2807172776ebfbbce26721e405f0d9827f89bd18",
-      "size": 44409
+      "sha256": "671792e9d7a94f0725054314e196f811f97da2450ed10be54a229a6f04d790b9",
+      "size": 50655
     },
     {
       "path": "content.js",
-      "sha256": "67465e3a793004cee6886f3b34f79786c96714ef9e7e77896a9f465a67ad2e2f",
-      "size": 21149
+      "sha256": "2d81ac3b9cf04d218c6d61442110e167a8bedb436f8524680f8c9a662624fa67",
+      "size": 23789
+    },
+    {
+      "path": "fonts/nunito.css",
+      "sha256": "ac0b7a2077f9d26bf87a4c1ab426d95dd148872de16b21f24354eeec2019a0e3",
+      "size": 52477
+    },
+    {
+      "path": "fonts/OFL-Nunito.txt",
+      "sha256": "40991bfa02ac620aae16dc527f3c47765a25e43f270d4c301ee6ab663a8d9015",
+      "size": 4491
     },
     {
       "path": "guard.js",
@@ -31,23 +41,23 @@
     },
     {
       "path": "icons/icon128.png",
-      "sha256": "4db93a0ecc5305d2d403ca44e4318111fa501c0f95aad754913ff7ae33f7e1f7",
-      "size": 7195
+      "sha256": "f9ac15c9d638472a44415f508bed9b974373ed317a931349caf1ebb3b2551dd0",
+      "size": 14952
     },
     {
       "path": "icons/icon16.png",
-      "sha256": "19c03f77b63abbd31c31fa424b0a13e4d70477f72bba36f70a6f88ec99044d58",
-      "size": 733
+      "sha256": "a94c5ebc27dd071d546d40b4cc83efcf900cfe77ba527fa54a8ed7addb7e53a1",
+      "size": 816
     },
     {
       "path": "icons/icon32.png",
-      "sha256": "cebb1d0b0fdf6af7a1dd413754daa7b78641a22018d75b26741ab8528ba5c93a",
-      "size": 1726
+      "sha256": "e46bc5d667836c62f7982e9acf4d224a7e34c5df7fea13595ce5e557854bb971",
+      "size": 2082
     },
     {
       "path": "icons/icon48.png",
-      "sha256": "9aa240a354c78a9da3f2d06a453b046e78666855d50cbfef1c793ae62d613acd",
-      "size": 2680
+      "sha256": "f59fa6ed4e9d4066abab09f1339c52b5f331f7eb0512dcb330562e374b3d95a2",
+      "size": 3543
     },
     {
       "path": "library.html",
@@ -66,8 +76,8 @@
     },
     {
       "path": "listing.js",
-      "sha256": "07d3a8d6797137e3a6abe00d443bd18cd93585e9dce98e69180cd271607a836e",
-      "size": 79684
+      "sha256": "797bd81bf2b0d55afe74321974eeabdec7346e5bbad710ae08756cbdf7caec33",
+      "size": 81585
     },
     {
       "path": "local.js",
@@ -81,13 +91,13 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "9b34e62f03a813cae5f393c7e950784601096e53b1220b1f8332de9a2a743ff8",
-      "size": 1468
+      "sha256": "5c89eb4c761cccb5925fcedede4f5803e842da99d5cb1b78d349ee4588af7bc4",
+      "size": 1466
     },
     {
       "path": "newtab.js",
-      "sha256": "6e153b7a1405265e064395ab41621c1db5f45bfb10f17f83203ac3b9d96cead3",
-      "size": 13943
+      "sha256": "7aa4e7090c3615898e925c8d4c8262c8c9f172a6dd7ff5b71fda1afe248751c9",
+      "size": 14506
     },
     {
       "path": "options.html",
@@ -101,8 +111,8 @@
     },
     {
       "path": "popup.css",
-      "sha256": "475b011bceeecefc7c03f12c9be14bf35894cfc143ea59231c4a98ba6cdc5948",
-      "size": 6406
+      "sha256": "a982a70a2658db55031edb6c17952bab384ebe78a2f384945a7b3d15ed245cf1",
+      "size": 11685
     },
     {
       "path": "popup.html",
@@ -121,8 +131,8 @@
     },
     {
       "path": "reply.js",
-      "sha256": "974634fd986f0ff891b3bf7e49ac50326d9cfdc1078c43133dda5698de813edc",
-      "size": 43202
+      "sha256": "3847f348e0a12d4d00db100bb6b3ea543aefc19cc67b8d2d820aedcc346eb7d2",
+      "size": 44439
     },
     {
       "path": "rq.js",
@@ -130,14 +140,14 @@
       "size": 21275
     },
     {
-      "path": "sw-6.6.25.js",
-      "sha256": "fb96e117cae2654abfe66c3a5cf743e76ea3ad3c83acaf1a2ba8e3b638808fbc",
-      "size": 263
+      "path": "sw-6.7.0.js",
+      "sha256": "d4c1da726067ddc4a09815772c2c97b4772653ac72eaf03a33ec32341d90d8ac",
+      "size": 262
     },
     {
       "path": "theme.css",
-      "sha256": "f4fbd8954b5d6de1635bb0757e33894cecd5774bd3557b7f2e1e08e289dbd28f",
-      "size": 3327
+      "sha256": "b6c9a38373f25654a8ec875b3c7c27dd8aefdf972ab0f0f4f922f1dd31e3673e",
+      "size": 8457
     },
     {
       "path": "uk-locations.txt",
@@ -151,8 +161,8 @@
     },
     {
       "path": "wa.js",
-      "sha256": "d6af56a5f7f10b20cad039c2e21e7913b87a41d6ae327297bcaa400200777b1e",
-      "size": 57316
+      "sha256": "32285d8310ea43179d57cc0f1915baee9cd67ca80ea72e600754f5f7834a822a",
+      "size": 64465
     },
     {
       "path": "wasend.js",
@@ -169,5 +179,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.6.25: Check now in the Assistant 1.8.0 makes every profile that is still on the old version update at once"
+  "note": "6.7.0: new warm 3D look (orange keys and cards, new icon, light and dark); looks only, nothing else changed"
 }
