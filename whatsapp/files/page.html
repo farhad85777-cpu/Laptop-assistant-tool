@@ -824,7 +824,7 @@ dialog p.small{margin-top:10px;font-size:12.5px;color:var(--mu)}
 
 </style></head><body>
 <header class="top">
-  <div class="wm"><div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ap1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7793e8"/><stop offset="1" stop-color="#0f30ab"/></linearGradient><linearGradient id="ap2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ap1)"/><rect width="64" height="64" rx="15" fill="url(#ap2)"/><path d="M15 20.5h34a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H37l-8 7.5V42.5H15a4 4 0 0 1-4-4v-14a4 4 0 0 1 4-4z" transform="translate(0 -1)" fill="#fff"/><polyline points="22,36 22,25 32,34 42,25 42,36" transform="translate(0 -1)" fill="none" stroke="#0f30ab" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>Marketplace WhatsApp</b><small>by Hamid</small></div></div>
+  <div class="wm"><div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ap1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7793e8"/><stop offset="1" stop-color="#0f30ab"/></linearGradient><linearGradient id="ap2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ap1)"/><rect width="64" height="64" rx="15" fill="url(#ap2)"/><path d="M15 20.5h34a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H37l-8 7.5V42.5H15a4 4 0 0 1-4-4v-14a4 4 0 0 1 4-4z" transform="translate(0 -1)" fill="#fff"/><polyline points="22,36 22,25 32,34 42,25 42,36" transform="translate(0 -1)" fill="none" stroke="#0f30ab" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>Marketplace WhatsApp</b><small id="byLine">by Hamid</small></div></div>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" data-tab="messages" aria-selected="true">Messages<span class="cnt" id="cnt"></span></button>
     <button class="tab" role="tab" data-tab="status" aria-selected="false">Status</button>
@@ -1031,7 +1031,7 @@ function playSound(name, vol) {
   } catch (e) { return false; }
 }
 function badge(n) {
-  document.title = 'Marketplace WhatsApp' + (n ? ' \u00b7 ' + n + ' new' : '');
+  document.title = 'Marketplace WhatsApp' + (T && T.office ? ' \u00b7 ' + T.office : '') + (n ? ' \u00b7 ' + n + ' new' : '');
   try { if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) { /* not supported */ }
 }
 
@@ -1217,7 +1217,7 @@ function drawChat() {
   const st = el('button', 'star' + (d.star ? ' on' : '')); st.type = 'button'; st.title = d.star ? 'Important customer. Click to remove the star.' : 'Mark as important'; st.setAttribute('aria-label', st.title); st.setAttribute('aria-pressed', String(!!d.star));
   st.appendChild(svg(I.star, 17, d.star ? '#d99a00' : '#8c829b', 1.8, d.star ? '#f5b301' : 'none')); st.onclick = () => saveNote(d, noteDraft[d.key] !== undefined ? noteDraft[d.key] : d.note, !d.star); nm.appendChild(st);
   hd.appendChild(nm);
-  const sub = el('div', 'sub'); const id = el('span', 'id'); id.appendChild(svg(I.laptop, 14, 'currentColor', 2.1)); id.appendChild(document.createTextNode((d.laptop || 'Laptop') + (d.idNo ? ' \u00b7 ID ' + d.idNo : '') + ' \u00b7 Facebook: ' + (d.profile || '-'))); sub.appendChild(id); sub.appendChild(el('span', 't', 'ticket #' + d.code));
+  const sub = el('div', 'sub'); const id = el('span', 'id'); id.appendChild(svg(I.laptop, 14, 'currentColor', 2.1)); id.appendChild(document.createTextNode((d.laptop || 'Laptop') + (d.idNo ? ' \u00b7 ID ' + d.idNo : '') + ' \u00b7 Facebook: ' + (d.profile || '-'))); sub.appendChild(id); sub.appendChild(el('span', 't', 'ticket #' + ((T && T.officeWord) || '') + d.code));
   if (d.hot && !d.replied) { const t = el('span', 'tag hot'); t.appendChild(svg(I.flame, 11, '#b42318', 2, '#f97066')); t.appendChild(document.createTextNode('Hot customer')); sub.appendChild(t); }
   if (d.auto === 'sent') { const t = el('span', 'tag auto'); t.appendChild(svg(I.bot, 11, 'currentColor', 2.2)); t.appendChild(document.createTextNode('Auto-replied')); sub.appendChild(t); }
   hd.appendChild(sub); ch.appendChild(hd);
@@ -1244,7 +1244,7 @@ function drawChat() {
   nr.appendChild(ni); nr.appendChild(nb); info.appendChild(nr);
   const dt = el('div', 'dets');
   const dr = (k, v) => { const r = el('div', 'dr'); r.appendChild(el('span', 'k', k)); r.appendChild(typeof v === 'string' ? el('b', '', v) : v); dt.appendChild(r); };
-  dr('Laptop', d.laptop || '-'); if (d.idNo) dr('ID number', 'ID ' + d.idNo); dr('Facebook account', d.profile || '-'); dr('Ticket', '#' + d.code);
+  dr('Laptop', d.laptop || '-'); if (d.idNo) dr('ID number', 'ID ' + d.idNo); dr('Facebook account', d.profile || '-'); dr('Ticket', '#' + ((T && T.officeWord) || '') + d.code);
   if (d.remMax) { const dots = el('span', 'dots'); for (let k = 0; k < d.remMax; k++) dots.appendChild(el('i', k < (d.remN || 0) ? 'on' : '')); dots.title = (d.remN || 0) + ' of ' + d.remMax + ' reminders sent to your WhatsApp'; dr('Reminders', dots); }
   info.appendChild(dt);
   const dr2 = el('div', 'delrow'); const dx = el('button', 'btn danger delc'); dx.type = 'button'; dx.title = 'Delete this chat from the window';
@@ -1262,7 +1262,7 @@ function drawChat() {
       m.appendChild(bubbleMeta(e.hot ? { node: svg(I.flame, 11, '#b42318', 2, '#f97066'), text: ' Hot' } : null, hhmm(e.at)));
       if (e.hot) m.querySelector('.lb').classList.add('hotm');
       tl.appendChild(m);
-      if (e.code === d.code && !d.events.some((x) => x.type === 'customer' && x.at > e.at)) { const s = el('div', 'sys'); s.appendChild(el('span', '', 'Sent to your WhatsApp as #' + e.code + ' \u00b7 ' + hhmm(e.at))); tl.appendChild(s); }
+      if (e.code === d.code && !d.events.some((x) => x.type === 'customer' && x.at > e.at)) { const s = el('div', 'sys'); s.appendChild(el('span', '', 'Sent to your WhatsApp as #' + ((T && T.officeWord) || '') + e.code + ' \u00b7 ' + hhmm(e.at))); tl.appendChild(s); }
     } else if (e.type === 'reply') {
       const m = el('div', 'msg o', e.text); m.appendChild(bubbleMeta({ text: 'sent from ' + (e.via === 'Window' ? 'Window' + (e.by ? ' \u00b7 ' + e.by : '') : e.via) }, hhmm(e.at), true)); tl.appendChild(m);
     } else if (e.type === 'auto') {
@@ -1376,7 +1376,7 @@ async function refresh() {
   try {
     const qs = new URLSearchParams({ v: lastV, open, dv: lastDv });
     const j = await getJ('/ui/threads?' + qs);
-    T = j; quick = j.quick || []; soundOn = j.sound;
+    T = j; if (j.office) $('byLine').textContent = 'by Hamid \u00b7 ' + j.office; quick = j.quick || []; soundOn = j.sound;
     const wasSame = !!j.same;
     if (!j.same) { rows = j.rows || []; stats = j.stats; lastV = j.v; }
     let detailChanged = false;
@@ -1439,7 +1439,7 @@ function drawStatus(s) {
   else list.push(rowOf('off', 'Other laptops', 'None found yet. They appear here when their program is running on the same network.'));
   if (s.active) list.push(rowOf('ok', 'Facebook IDs reporting', s.ids + ' ID' + (s.ids === 1 ? '' : 's') + ' on ' + s.laptops + ' laptop' + (s.laptops === 1 ? '' : 's') + '.'));
   (s.jobs || []).forEach((j) => {
-    const who = '#' + j.code + (j.name ? ' ' + j.name : ''), prof = (j.laptop || 'Laptop') + ' / ' + (j.profile || 'profile'), mins = Math.floor(j.ageSec / 60), waited = mins >= 1 ? 'waiting ' + mins + ' min' : 'just now';
+    const who = '#' + ((T && T.officeWord) || '') + j.code + (j.name ? ' ' + j.name : ''), prof = (j.laptop || 'Laptop') + ' / ' + (j.profile || 'profile'), mins = Math.floor(j.ageSec / 60), waited = mins >= 1 ? 'waiting ' + mins + ' min' : 'just now';
     if (j.status === 'sending') list.push(rowOf('info', 'Reply ' + who + ' is being typed in Facebook', prof + ', ' + waited + '.'));
     else if ((j.idPollSec !== null && j.idPollSec < 150) || (j.namePollSec !== null && j.namePollSec < 150)) list.push(rowOf('info', 'Reply ' + who + ' is about to be sent', prof + ' is online and will take it within a minute (' + waited + ').'));
     else list.push(rowOf(j.ageSec > 180 ? 'bad' : 'wait', 'Reply ' + who + ' is waiting', prof + ' is not asking for replies (' + waited + '). Keep that Chrome profile open. It goes by itself when the profile is back (up to 30 minutes).'));

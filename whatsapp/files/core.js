@@ -3,7 +3,10 @@
 const crypto = require('crypto');
 const { hotKind, build: autoBuild } = require('./autoreply');
 
+const offices = require('./office');
+
 const DAY = 864e5;
+const KEEP_DAYS = 30; // 1.7.2: the chats stay this long (it was 3 days)
 const WARN_AFTER = 3 * 60e3;      // reply not picked up: tell the owner
 const EXPIRE_AFTER = 30 * 60e3;   // give up (a very late reply would confuse the customer)
 const SEND_TIMEOUT = 9 * 60e3;    // picked up but no answer: unknown, never sent twice (the extension's own longest try is about 8.5 minutes)
@@ -82,24 +85,113 @@ const idNoOf = (v) => {
   return Number.isFinite(n) && n > 0 && n < 100000 ? n : 0;
 };
 const idTag = (t) => (t && t.idNo ? 'ID ' + t.idNo : '');
-const where = (t) => [t.laptop, idTag(t)].filter(Boolean).join(' \u00b7 ');
-const threadKey = (t) => [t.laptop || '', t.profile || '', String(t.name || t.url || '').toLowerCase()].join('|');
+// the office is already in the ticket (#Male12), so "Male Laptop 07" is written as "Laptop 07" in the messages
+const where = (t) => [String(t.laptop || '').replace(/^(ladies|male)\s+(?=laptop)/i, ''), idTag(t)].filter(Boolean).join(' \u00b7 ');
+const oldKey = (t) => [t.laptop || '', t.profile || '', String(t.name || t.url || '').toLowerCase()].join('|');
+// 1.7.2: every ticket carries the key of its chat (th), found once when the message comes in (see threadFor) and never changed again:
+// a Facebook ID that shows its name a little differently, or a customer whose name is written differently, stays in the same chat.
+const threadKey = (t) => t.th || oldKey(t);
+// the conversation's own number on Facebook ("e:" = an end-to-end encrypted chat, which has numbers of its own)
+const tidOf = (u) => {
+  const m = /\/(e2ee\/)?t\/([^/?#]+)/.exec(String(u || ''));
+  return m ? (m[1] ? 'e:' : '') + m[2] : '';
+};
+const sameKind = (a, b) => (a.slice(0, 2) === 'e:') === (b.slice(0, 2) === 'e:');
+const plain = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const firstName = (n) => plain(String(n || '').trim().split(/\s+/)[0]);
+const kvaOf = (s) => (/(\d{1,3}(?:\.\d)?)\s*-?\s*k\s*v\s*a/i.exec(String(s || '')) || [])[1] || '';
 
 function freshState() {
-  return { next: 1, tickets: {}, jobs: {}, seen: {}, done: {}, out: {}, waMap: {}, notes: {}, ids: {}, skips: {}, skipped: {}, del: {}, u: 0 };
+  return { next: 1, tickets: {}, jobs: {}, seen: {}, done: {}, out: {}, waMap: {}, notes: {}, ids: {}, skips: {}, skipped: {}, del: {}, sys: {}, u: 0 };
 }
 
 class Relay {
   constructor(opts = {}) {
     this.now = opts.now || (() => Date.now());
     this.state = Object.assign(freshState(), opts.state || {});
-    for (const k of ['ids', 'skips', 'skipped', 'del']) if (!this.state[k] || typeof this.state[k] !== 'object') this.state[k] = {};
+    for (const k of ['ids', 'skips', 'skipped', 'del', 'sys']) if (!this.state[k] || typeof this.state[k] !== 'object') this.state[k] = {};
     this.idsPruned = 0;
+    this.joinOld();
     this.onChange = opts.onChange || (() => {});
     this.statusText = opts.statusText || (() => 'Chal raha hai.');
     this.command = opts.command || (() => null); // "ads" / "ids" and similar questions from the owner
     this.flags = opts.flags || (() => ({ winNotice: true }));
     this.say2 = (...a) => this.say(...a);
+    this.office = offices.cleanId(opts.office); // '' = one office only, numbers without a word (#12)
+  }
+  tag(code) {
+    return offices.tag(this.office, code);
+  }
+  // the office name above a message that is not about one ticket (swiping it never picks a customer)
+  head(text) {
+    return this.office ? `*${offices.OFFICES[this.office].label}*\n${text}` : text;
+  }
+  // Which office is this WhatsApp message of the owner for? Both offices see every message, so exactly one may act on it ("all" = a question to both).
+  forOffice(msg) {
+    const text = String(msg.text || '').trim();
+    const word = offices.typed(text);
+    if (msg.quotedId) {
+      // the order matters: both offices must come to the same answer, so what both can see (the words) comes before what only one knows
+      const q = offices.ofMessage(msg.quotedText);
+      if (q) return q.office;
+      if (word) return word.office;
+      if (this.state.waMap[msg.quotedId]) return this.office;
+      if (!msg.quotedText && !offices.IS_COMMAND.test(text)) return ''; // nothing to go by: only the office that knows the message may speak
+    }
+    if (word) return word.office;
+    const c = offices.commandFor(text);
+    if (c && offices.IS_COMMAND.test(c.text)) return c.office;
+    if (offices.IS_COMMAND.test(text)) return 'all';
+    return offices.DEFAULT;
+  }
+
+  // ---------- which chat does this message belong to? ----------
+  // the same Chrome profile: its private id, or (after the extension was put in again) the same laptop + ID name
+  sameId(t, m) {
+    return t.installId === String(m.installId) || !!(t.laptop && t.profile && t.laptop === clip(m.laptop, 40) && t.profile === clip(m.profile, 60));
+  }
+  threadFor(t, before) {
+    const id = tidOf(t.url);
+    const mates = (before || Object.values(this.state.tickets)).filter((x) => x !== t && this.sameId(x, t));
+    // 1. the conversation's number (it never changes). The first name must fit too, so an address that was read wrongly can never join two people
+    if (id) {
+      const same = mates.filter((x) => tidOf(x.url) === id && (!x.name || !t.name || firstName(x.name) === firstName(t.name)));
+      if (same.length) return threadKey(same.sort((a, b) => b.at - a.at)[0]);
+    }
+    // 2. the name, as long as nothing says that it is another conversation
+    const nm = plain(t.name);
+    const chats = new Map();
+    for (const x of mates) {
+      if (!nm || plain(x.name) !== nm) continue;
+      const k = threadKey(x);
+      const c = chats.get(k) || { k, at: 0, ids: new Set(), kva: new Set() };
+      c.at = Math.max(c.at, x.at);
+      if (tidOf(x.url)) c.ids.add(tidOf(x.url));
+      if (kvaOf(x.item)) c.kva.add(kvaOf(x.item));
+      chats.set(k, c);
+    }
+    let fit = [...chats.values()].filter((c) => !id || ![...c.ids].some((o) => sameKind(o, id) && o !== id));
+    // no number to go by and two chats of this name: the one about the same generator
+    const kva = kvaOf(t.item);
+    if (fit.length > 1 && kva && fit.some((c) => c.kva.has(kva))) fit = fit.filter((c) => c.kva.has(kva));
+    if (fit.length) return fit.sort((a, b) => b.at - a.at)[0].k;
+    const base = oldKey(t);
+    const used = Object.values(this.state.tickets).some((x) => x !== t && threadKey(x) === base);
+    return used ? (base + '|' + (id || t.code)).slice(0, 200) : base.slice(0, 200);
+  }
+  // tickets of an older version: the chats that were split in two are joined where it is certain (same number, or same ID and same name)
+  joinOld() {
+    const list = Object.values(this.state.tickets).filter((t) => t && !t.th).sort((a, b) => a.at - b.at);
+    if (!list.length) return;
+    const done = Object.values(this.state.tickets).filter((t) => t && t.th);
+    const notes = this.state.notes || {};
+    for (const t of list) {
+      const was = oldKey(t);
+      const th = done.length ? this.threadFor(t, done) : was;
+      t.th = th;
+      if (th !== was && notes[was] && !notes[th]) notes[th] = notes[was];
+      done.push(t);
+    }
   }
 
   changed() {
@@ -112,6 +204,7 @@ class Relay {
   }
 
   say(text, code, extra) {
+    if (!offices.ofMessage(text)) text = this.head(text);
     const id = this.uid('o');
     this.state.out[id] = Object.assign({ id, text, code: code || 0, at: this.now(), sent: false }, extra || {});
     return id;
@@ -122,14 +215,41 @@ class Relay {
     return String(m.installId) + '|' + (clip(m.name, 80).toLowerCase() || m.url || '');
   }
 
+  // the "same words" memory of one chat
+  seenKey(t) {
+    return String(t.installId) + '|' + threadKey(t);
+  }
+  // the extension could not find a message that Facebook announced: the owner is told to look himself
+  onAlerts(list, m) {
+    for (const a of (Array.isArray(list) ? list : []).slice(0, 5)) {
+      const iid = a && a.id ? 'alert|' + String(m.installId) + '|' + clip(a.id, 60) : '';
+      if (!iid || this.seenItem(iid)) continue;
+      this.rememberItem(iid);
+      this.say(`\u26A0\uFE0F *${[clip(m.laptop, 40), idTag({ idNo: idNoOf(m.idNo) })].filter(Boolean).join(' \u00b7 ')}*\n\u{1F194} ${clip(m.profile, 60)}\nFacebook par naya message aaya hai lekin parha nahi ja saka. Meharbani karke Marketplace mein khud dekh lein.`);
+      this.changed();
+    }
+  }
+
   // names whose last message is now ours: the same words from them later count as new again
-  onReplied(installId, names) {
+  // chats (1.7.2): [{ name, chat }], which of two customers with one name it was
+  onReplied(installId, names, chats) {
     let did = false;
+    const keyOf = new Map();
+    for (const c of Array.isArray(chats) ? chats : []) if (c && c.name) keyOf.set(clip(c.name, 80).toLowerCase(), (keyOf.get(clip(c.name, 80).toLowerCase()) || []).concat(clip(c.chat, 160)));
     const now = this.now();
     for (const n of names || []) {
       // the chat's last message is ours (or the employee's): the window shows it as answered
       const nm = clip(n, 80).toLowerCase();
+      const only = keyOf.get(nm);
+      const mine = (t) => !only || !t.chat || only.includes(t.chat);
       for (const t of Object.values(this.state.tickets)) {
+        if (t.installId === String(installId) && String(t.name || '').toLowerCase() === nm && mine(t)) {
+          const sk = this.seenKey(t);
+          if (this.state.seen[sk] && this.state.seen[sk].list.length) {
+            this.state.seen[sk] = { list: [], at: now };
+            did = true;
+          }
+        } else if (only && !mine(t)) continue;
         if (t.installId !== String(installId) || String(t.name || '').toLowerCase() !== nm || t.at >= now) continue;
         if (t.fb && t.fb >= t.at) continue;
         if (t.auto && t.auto.status === 'sent' && !t.auto.seen) {
@@ -161,8 +281,11 @@ class Relay {
     if (!m.installId || !text) return null;
     const n = norm(text);
     let t = null;
-    for (const x of Object.values(this.state.tickets)) {
-      if (x.installId !== String(m.installId) || String(x.name || '').toLowerCase() !== name.toLowerCase()) continue;
+    const chat = clip(m.chat, 160);
+    const all = Object.values(this.state.tickets).filter((x) => x.installId === String(m.installId));
+    const own = chat ? all.filter((x) => x.chat === chat) : [];
+    for (const x of own.length ? own : all) {
+      if (!own.length && String(x.name || '').toLowerCase() !== name.toLowerCase()) continue;
       if (!sameText(norm(x.text), n) || now - x.at > SEEN_KEEP) continue;
       if (!t || x.at > t.at) t = x;
     }
@@ -178,7 +301,7 @@ class Relay {
     t.u = now;
     t.rem = now;
     t.remN = (t.remN || 0) + 1;
-    const lines = [`\u23F0 *Reminder #${t.code}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
+    const lines = [`\u23F0 *Reminder ${this.tag(t.code)}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
     if (t.item) lines.push(`\u{1F4E6} ${t.item}`);
     lines.push(`\u{1F4AC} ${t.text}`, '', '_Abhi tak jawab nahi gaya. Jawab: is message ko swipe karke likhein, ya sirf skip likhein_');
     this.say(lines.join('\n'), t.code, { kind: 'msg', rem: true });
@@ -238,9 +361,15 @@ class Relay {
     const text = clip(stripTime(m.text), 900);
     const name = clip(m.name, 80);
     if (!m.installId || !text) return null;
-    const key = this.customerKey(m);
     const now = this.now();
-    const rec = this.state.seen[key] || { list: [], at: now };
+    const url = /^https:\/\/(www\.|web\.)?(facebook|messenger)\.com\//.test(m.url || '') ? String(m.url) : '';
+    const th = this.threadFor({ installId: String(m.installId), laptop: clip(m.laptop, 40), profile: clip(m.profile, 60), name, url, item: clip(m.item, 90), code: this.state.next });
+    const key = String(m.installId) + '|' + th;
+    // a memory of the older version (by the name only) counts as long as this chat is the only one of that name
+    const was = this.state.seen[this.customerKey(m)];
+    const alone = !Object.values(this.state.tickets).some((x) => x.installId === String(m.installId) && plain(x.name) === plain(name) && threadKey(x) !== th);
+    const known = Object.values(this.state.tickets).some((x) => threadKey(x) === th);
+    const rec = this.state.seen[key] || (alone && known && was ? { list: was.list.slice(), at: was.at } : null) || { list: [], at: now };
     const n = norm(text);
     if (rec.list.some((x) => now - x.at < SEEN_KEEP && sameText(x.t, n))) return null;
     rec.list.push({ t: n, at: now });
@@ -248,10 +377,12 @@ class Relay {
     rec.at = now;
     this.state.seen[key] = rec;
 
-    const code = this.state.next;
+    let code = this.state.next;
+    for (let i = 0; i < 9998 && this.state.tickets[code]; i++) code = code >= 9999 ? 1 : code + 1; // a number of the last 30 days is never given twice
     this.state.next = code >= 9999 ? 1 : code + 1;
     const t = {
       code,
+      o: this.office || undefined,
       installId: String(m.installId),
       laptop: clip(m.laptop, 40),
       profile: clip(m.profile, 60),
@@ -261,7 +392,8 @@ class Relay {
       item: clip(m.item, 90),
       title: parseItem(m.item, m.price).title,
       price: parseItem(m.item, m.price).price,
-      url: /^https:\/\/(www\.|web\.)?(facebook|messenger)\.com\//.test(m.url || '') ? String(m.url) : '',
+      url,
+      th,
       sent: [],
       chat: clip(m.chat, 160),
       rawName: m.name == null ? '' : String(m.name),
@@ -272,7 +404,7 @@ class Relay {
     const hk = hotKind(text);
     if (hk) t.hot = hk;
     this.state.tickets[code] = t;
-    const lines = [`*#${code}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
+    const lines = [`*${this.tag(code)}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
     if (hk) lines.splice(1, 0, hk === 'details' ? '\u{1F525} *GARAM CUSTOMER*: number / address / postcode diya hai' : '\u{1F525} *GARAM CUSTOMER*: khareedne ki baat kar raha hai');
     if (t.item) lines.push(`\u{1F4E6} ${t.item}`);
     lines.push(`\u{1F4AC} ${t.text}`, '', '_Jawab: is message ko swipe karke likhein_');
@@ -287,6 +419,10 @@ class Relay {
     if (!msg.id || this.state.done[msg.id]) return { ignored: true };
     this.state.done[msg.id] = now;
     if (msg.at && now - msg.at > OWNER_FORGET) return { ignored: true };
+    if (this.office) {
+      const to = this.forOffice(msg);
+      if (to !== 'all' && to !== this.office) return { ignored: true, other: true };
+    }
     const answer = (text, code, extra) => {
       this.say(text, code, extra);
       this.changed();
@@ -298,45 +434,65 @@ class Relay {
     if (msg.media) return answer('\u274C Sirf likha hua (text) message bheja ja sakta hai. Kuch nahi gaya.');
     let text = String(msg.text || '').replace(/\r/g, '').trim();
     if (!text) return { ignored: true };
-    if (/^status$/i.test(text)) return answer(this.statusText());
+    const named = this.office && offices.commandFor(text);
+    if (named && (msg.quotedId ? /^status$/i : offices.IS_COMMAND).test(named.text)) text = named.text; // "male ids 3"
+    if (/^status$/i.test(text)) return answer(this.head(this.statusText()));
     if (!msg.quotedId) {
       const cmd = this.command(text);
-      if (cmd) return answer(cmd);
+      if (cmd) return answer(this.head(cmd));
     }
 
     let code = 0;
     let force = false;
-    const ref = msg.quotedId ? this.state.waMap[msg.quotedId] : null;
+    const word = this.office ? offices.typed(text) : null;
+    const quoted = this.office && msg.quotedId ? offices.ofMessage(msg.quotedText) : null;
+    let ref = msg.quotedId ? this.state.waMap[msg.quotedId] : null;
+    if (word && msg.quotedId) {
+      const c = quoted ? quoted.code || (ref && ref.code) || 0 : 0;
+      if (quoted && (quoted.office !== word.office || (c && c !== word.code))) {
+        return answer(this.head(`\u274C Swipe kiya hua message aur likha hua number (${offices.tag(word.office, word.code)}) alag alag hain. Kuch nahi gaya. Sirf ek tareeqa istemal karein.`));
+      }
+      if (c) text = word.rest; // the same number twice: the customer must not see it
+      else ref = null; // the number that was written counts
+    }
     if (ref) {
       code = ref.code;
       force = !!ref.force;
+    } else if (word && !(quoted && quoted.code)) {
+      code = word.code;
+      text = word.rest;
+    } else if (quoted && quoted.code) {
+      code = quoted.code; // the list of sent messages does not have it, but its own first line says which one it is
     } else {
       const m = /^#\s*(\d{1,4})(?!\d)[\s:\-]*/.exec(text);
       if (m) {
         code = Number(m[1]);
         text = text.slice(m[0].length).trim();
+        // a number without the office word: only the messages from before the two offices had such numbers
+        const old = this.state.tickets[code];
+        if (this.office && (!old || old.o)) return answer(this.head(`\u274C #${code}: office ka naam nahi likha. ${offices.tag('ladies', code)} ya ${offices.tag('male', code)} likhein, ya message ko swipe karein. Kuch nahi gaya.`));
       }
     }
-    if (!code) return answer('\u2139\uFE0F Kuch nahi bheja. Customer wale message ko *swipe* karke jawab likhein, ya shuru mein *#number* likhein.');
+    if (!code) return answer(this.head('\u2139\uFE0F Kuch nahi bheja. Customer wale message ko *swipe* karke jawab likhein, ya shuru mein *' + this.tag(this.office ? '12' : 'number') + '* likhein.'));
     const t = this.state.tickets[code];
-    if (!t && this.state.del[code]) return answer(`\u274C #${code}: yeh chat program ki window se delete kar di gayi thi. Kuch nahi gaya.`);
-    if (!t) return answer(`\u274C #${code} nahi mila (purana ho gaya). Kuch nahi gaya.`);
+    if (!t && this.state.del[code]) return answer(`\u274C ${this.tag(code)}: yeh chat program ki window se delete kar di gayi thi. Kuch nahi gaya.`);
+    if (!t) return answer(`\u274C ${this.tag(code)} nahi mila (purana ho gaya). Kuch nahi gaya.`);
     if (!text) return { ignored: true };
     if (/^skip$/i.test(text)) {
       // "skip": no more reminders for this chat, and nothing is sent to the customer
       this.skipChat(code);
-      return answer(`\u23F9\uFE0F #${code}: ab is customer ka reminder nahi aayega. Customer ko kuch nahi gaya.`, code);
+      return answer(`\u23F9\uFE0F ${this.tag(code)}: ab is customer ka reminder nahi aayega. Customer ko kuch nahi gaya.`, code);
     }
     // "haan" on the "already answered" warning = send the reply that was held back
     if (force && ref.held && /^(haan|han|yes|ok|send|\u06C1\u0627\u06BA)\.?$/i.test(text)) text = ref.held;
-    if (!t.name && !t.url) return answer(`\u274C #${code} ki chat pehchani nahi gayi, laptop se jawab dilwayein.`, code);
-    if (text.length > 1500) return answer(`\u274C #${code}: message bohat lamba hai. Chhota karke bhejein.`, code);
+    if (!t.name && !t.url) return answer(`\u274C ${this.tag(code)} ki chat pehchani nahi gayi, laptop se jawab dilwayein.`, code);
+    if (text.length > 1500) return answer(`\u274C ${this.tag(code)}: message bohat lamba hai. Chhota karke bhejein.`, code);
 
     // The same reply for the same number is the same job: it is never queued a second time under a new job id.
     const dup = this.findDup(code, text);
     if (dup) {
       if (dup.status === 'queued' || dup.status === 'sending') return { ignored: true, dup: dup.id };
-      if (dup.status === 'sent') return answer(`\u2139\uFE0F #${code}: this exact reply was already sent. Nothing was sent again.`, code);
+      if (dup.status === 'sent') return answer(`\u2139\uFE0F ${this.tag(code)}: this exact reply was already sent. Nothing was sent again.`, code);
       // it failed before and the owner sends the same words again: the same job is simply tried again
       this.requeue(dup, { by: 'WhatsApp', force });
       this.changed();
@@ -527,7 +683,7 @@ class Relay {
       // The customer's next message must come through, even in the very same words as before: the "same words" memory of this customer
       // is cleared (an empty record with the newest time, so a backup laptop's older copy cannot bring it back). The item ids stay, so the
       // SAME message that the extension reports twice is still shown only once.
-      for (const x of list) this.state.seen[this.customerKey(x)] = { list: [], at: now };
+      for (const x of list) this.state.seen[this.customerKey(x)] = this.state.seen[String(x.installId) + '|' + key] = { list: [], at: now };
       // whatever was still to be told to the owner about this chat (a reminder, a notice) is dropped
       for (const o of Object.values(this.state.out)) if (!o.sent && codes.has(o.code)) (o.sent = true), (o.deleted = true);
       deleted++;
@@ -646,7 +802,7 @@ class Relay {
     const t = this.state.tickets[j.code];
     if (!t) return false;
     const now = this.now();
-    const who = `#${j.code} ${t.name || 'customer'}`;
+    const who = `${this.tag(j.code)} ${t.name || 'customer'}`;
     // a late "not sent" of an earlier try must not count against the try that is waiting to start
     if (!r.ok && j.status === 'queued' && (j.n || 1) > 1) return false;
     const reason = r.reason || 'tab';
@@ -680,7 +836,7 @@ class Relay {
         j.status = 'sent';
         t.auto.status = 'sent';
         t.auto.sentAt = now;
-        const lines = [`\u{1F916} *Auto reply gaya*  #${t.code}`, `\u{1F464} ${t.name || 'Customer'} \u00b7 ${where(t)} \u00b7 ${t.profile}`];
+        const lines = [`\u{1F916} *Auto reply gaya*  ${this.tag(t.code)}`, `\u{1F464} ${t.name || 'Customer'} \u00b7 ${where(t)} \u00b7 ${t.profile}`];
         if (t.item) lines.push(`\u{1F4E6} ${t.item}`);
         lines.push(`\u{1F4AC} ${clip(t.text, 150)}`, `\u21A9\uFE0F ${clip(j.text, 260)}`, '', '_Aap ka jawab ab bhi chahiye: is message ko swipe karke likh sakte hain_');
         this.say(lines.join('\n'), t.code);
@@ -700,7 +856,7 @@ class Relay {
       if (!t.log) t.log = [];
       t.sent.push(j.text);
       t.log.push({ at: now, via: j.via === 'window' ? 'Window' : 'WhatsApp', by: j.by || '', text: clip(j.text, 1500) });
-      this.state.seen[this.customerKey(t)] = { list: [], at: now };
+      this.state.seen[this.customerKey(t)] = this.state.seen[this.seenKey(t)] = { list: [], at: now };
       if (r.unconfirmed) this.say(`\u26A0\uFE0F ${who}: bhej diya, lekin chat mein nazar nahi aaya. Ek dafa check karwa lein.`, j.code);
       else if (j.via === 'window') {
         if (this.flags().winNotice) this.say(`\u2705 Sent from the window${j.by ? ' (' + j.by + ')' : ''}: ${who}\n\u{1F4AC} ${clip(j.text, 300)}`, j.code);
@@ -714,7 +870,7 @@ class Relay {
         this.say(`\u270B ${who}: employee pehle hi jawab de chuka hai:\n"${clip(r.last, 200)}"\n\nPhir bhi bhejna hai to *is message* ko swipe karke *haan* likhein.`, j.code, { force: true, held: j.text });
       } else {
         // the last try failed: the owner is told once, in plain words, and answers the customer on Facebook
-        const lines = [`\u274C Reply #${j.code} could not be sent: ${this.reasonText(reason, t)}. Please reply on Facebook yourself.`, '', `\u{1F464} ${t.name || 'Customer'}`];
+        const lines = [`\u274C Reply ${this.tag(j.code)} could not be sent: ${this.reasonText(reason, t)}. Please reply on Facebook yourself.`, '', `\u{1F464} ${t.name || 'Customer'}`];
         if (detail) lines.push(`Detail: ${clip(detail, 200)}`);
         if ((j.attempts || []).length > 1) lines.push(`Tried ${(j.attempts || []).length} times.`);
         this.say(lines.join('\n'), j.code);
@@ -754,7 +910,7 @@ class Relay {
     let did = false;
     for (const j of Object.values(this.state.jobs)) {
       const t = this.state.tickets[j.code];
-      const who = `#${j.code} ${(t && t.name) || 'customer'}`;
+      const who = `${this.tag(j.code)} ${(t && t.name) || 'customer'}`;
       if (j.via === 'auto') {
         // nothing is told to the owner about a quick answer that did not go out
         const gone = (j.status === 'queued' && now - j.at > 10 * 60e3) || (j.status === 'sending' && now - j.claimedAt > SEND_TIMEOUT);
@@ -802,14 +958,15 @@ class Relay {
     const drop = (obj, old) => {
       for (const k of Object.keys(obj)) if (old(obj[k])) (delete obj[k], (did = true));
     };
-    drop(s.tickets, (t) => now - t.u > 3 * DAY);
+    drop(s.tickets, (t) => now - t.u > KEEP_DAYS * DAY); // only on this laptop's disk: no internet is used for it
     drop(s.jobs, (j) => now - j.u > DAY);
     drop(s.seen, (r) => now - r.at > DAY);
     drop(s.done, (at) => now - at > DAY);
-    drop(s.out, (o) => now - o.at > (o.sent ? 2 * 3600e3 : DAY));
-    drop(s.waMap, (w) => now - w.at > 3 * DAY);
-    if (s.del) drop(s.del, (at) => now - at > 7 * DAY);
-    if (s.notes) drop(s.notes, (n) => now - n.u > 30 * DAY);
+    drop(s.out, (o) => now - o.at > (o.sent ? 2 * 3600e3 : 2 * DAY)); // not on WhatsApp yet: kept two days
+    drop(s.waMap, (w) => now - w.at > KEEP_DAYS * DAY);
+    for (const k of Object.keys(s.sys)) if (/^lap:/.test(k) && now - s.sys[k].u > 7 * DAY) (delete s.sys[k], (did = true));
+    if (s.del) drop(s.del, (at) => now - at > (KEEP_DAYS + 7) * DAY);
+    if (s.notes) drop(s.notes, (n) => now - n.u > (KEEP_DAYS + 30) * DAY);
     return did;
   }
 
@@ -1062,9 +1219,11 @@ class Relay {
     for (const [k, at] of Object.entries(other.ids || {})) s.ids[k] = Math.max(at, s.ids[k] || 0);
     for (const [k, e] of Object.entries(other.skips || {})) if (!s.skips[k] || e.u > s.skips[k].u) s.skips[k] = e;
     for (const [k, at] of Object.entries(other.skipped || {})) s.skipped[k] = Math.max(at, s.skipped[k] || 0);
+    for (const [k, v] of Object.entries(other.sys || {})) if (!s.sys[k] || (v.u || 0) > (s.sys[k].u || 0)) s.sys[k] = v;
     // ticket numbers: take the newer counter
     if ((other.u || 0) > (s.u || 0)) s.next = other.next || s.next;
     s.u = Math.max(s.u || 0, other.u || 0);
+    this.joinOld(); // tickets from a laptop that still runs the older version
   }
 }
 

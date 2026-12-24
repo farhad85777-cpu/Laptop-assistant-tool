@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.7.1",
-  "built": "2026-12-23T20:36:04Z",
+  "version": "1.8.0",
+  "built": "2026-12-24T09:16:07Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "249182a01164b81a5f7af87e5c5cdbd3344a80a7a66dfca624cecfb1501b2420",
+      "sha256": "3eb1ef94b5890ca727158b106142685c8733b0ace5bcb4cf3f0ac14f9f0643f4",
       "size": 6
     },
     {
@@ -16,8 +16,8 @@
     },
     {
       "path": "core.js",
-      "sha256": "b07741b0a97a429ed6ba1e2425bac220eb90f0064e0bbec53492417a285c1369",
-      "size": 52924
+      "sha256": "4f379c5820fd6f7638f13be4f86fe4500c19fb9f94cec5536058e93cd197b039",
+      "size": 63155
     },
     {
       "path": "fonts/inter-latin-400-normal.woff2",
@@ -75,9 +75,14 @@
       "size": 9205
     },
     {
+      "path": "office.js",
+      "sha256": "de6690cfebac31c3ccc14e3be38b3ee459fbdf8009e92a8ce062241c9368ce0b",
+      "size": 2588
+    },
+    {
       "path": "page.html",
-      "sha256": "d7d3258c507043294f93a07dc074efcaaf60980290df59d669de318581fc2687",
-      "size": 153661
+      "sha256": "0ad56919d18ff2cb2e25f487215a9f25d5481c8ad5609fd2ba10a47f6af79cbd",
+      "size": 153911
     },
     {
       "path": "replies.json",
@@ -86,8 +91,8 @@
     },
     {
       "path": "server.js",
-      "sha256": "aeaf3742ed3513487132f18711123c2f00cf659474bb1d1afa057dc7a08a8379",
-      "size": 47853
+      "sha256": "1f14c30fcd8581552f2b971a38478b2ea2b3edf393cac6f59e9f22052eb174a0",
+      "size": 50821
     },
     {
       "path": "sounds.js",
@@ -100,14 +105,19 @@
       "size": 13065
     },
     {
+      "path": "watch.js",
+      "sha256": "79f14cbe404e8a588d0a4059c2e4a7a8b81599fb1effd8e8a8aa93a51b8f2bb7",
+      "size": 3917
+    },
+    {
       "path": "whatsapp.js",
-      "sha256": "e784c62e2560b60e4535c004011a316858783881af530264fe09d6be8eb4a364",
-      "size": 7717
+      "sha256": "cb6acb41109eb35d6e299abd7b1496fefcbeda96812e54f8db1bec1754aeb5b2",
+      "size": 8066
     }
   ],
   "keep": [
     "defaults.json"
   ],
   "delete": [],
-  "note": "The four number tiles stay visible on short windows; numbers and list refresh when the window is resized"
+  "note": "Two offices on one WhatsApp number (#Ladies12 / #Male12), laptop-off alerts, daily summary, chats kept 30 days"
 }

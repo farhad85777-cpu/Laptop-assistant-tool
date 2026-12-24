@@ -11,12 +11,14 @@ const ids = require('./ids');
 const sounds = require('./sounds');
 const autoreply = require('./autoreply');
 const { createUpdater, cmpVer } = require('./updater');
+const offices = require('./office');
+const { createWatch } = require('./watch');
 
 const VERSION = (() => {
   try {
-    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.7.1';
+    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.8.0';
   } catch (e) {
-    return '1.7.1';
+    return '1.8.0';
   }
 })();
 const UPDATE_URL = 'https://raw.githubusercontent.com/farhad85777-cpu/laptop-assistant-tool/main/whatsapp/';
@@ -70,6 +72,23 @@ function createBridge(opts) {
     opts.defaults || {},
     readJson(cfgFile, {})
   );
+  // which office this laptop belongs to ('' only in tests of one office)
+  const office = opts.oneOffice ? '' : offices.read(dataDir, cfg);
+  const officeName = office ? offices.OFFICES[office].label : '';
+  if (office) {
+    const was = offices.cleanId(cfg.officeWas) || (fs.existsSync(stateFile) ? offices.DEFAULT : office);
+    if (was !== office) {
+      // a laptop that moved to the other office: its old customers stay behind in files of their own, never mixed with the new ones
+      for (const n of ['state.json', 'ids.json', 'ui.json']) {
+        for (const x of [n, n + '.bak']) {
+          try {
+            fs.renameSync(path.join(dataDir, x), path.join(dataDir, was + '-' + x));
+          } catch (e) {}
+        }
+      }
+    }
+    cfg.office = cfg.officeWas = office;
+  }
   if (!cfg.v150) {
     // first start of 1.5.0: pop-ups now come from the helper, so they are switched on; quick replies are off until asked for
     cfg.v150 = true;
@@ -110,7 +129,7 @@ function createBridge(opts) {
   let uiRev = 0;
   const saveUi = () => {
     try {
-      const keep = Object.entries(ui.read).filter(([, at]) => Date.now() - at < 5 * 864e5).slice(-2000);
+      const keep = Object.entries(ui.read).filter(([, at]) => Date.now() - at < 32 * 864e5).slice(-8000);
       ui.read = Object.fromEntries(keep);
       writeJson(uiFile, ui);
     } catch (e) {
@@ -133,7 +152,17 @@ function createBridge(opts) {
     while (activity.length > 40) activity.shift();
   };
 
+  // laptops seen in the last 14 days with the time each was last heard from
+  function laptopList() {
+    const m = new Map();
+    const put = (n, at) => n && m.set(n, Math.max(at, m.get(n) || 0));
+    for (const id of Object.keys(reg)) if (reg[id]) put(reg[id].laptop, seenAt(id));
+    profiles.forEach((x) => put(x.laptop, x.at));
+    return [...m].map(([name, seen]) => ({ name, seen }));
+  }
+
   const relay = new Relay({
+    office,
     state: readJson(stateFile, undefined),
     onChange: () => ((dirty = true), rev++),
     flags: () => ({
@@ -146,9 +175,11 @@ function createBridge(opts) {
       const on = [...profiles.values()].filter((p) => Date.now() - p.at < 3 * 60000);
       const laptops = new Set(on.map((p) => p.laptop));
       const others = [...peers.values()].filter((p) => p.ready).map((p) => ROLE[p.rank]);
-      return `\u{1F7E2} Chal raha hai: ${ROLE[cfg.rank]}\nBackup / doosre: ${others.join(', ') || 'koi online nahi'}\nOnline: ${laptops.size} laptop, ${on.length} ID\n_Sawal: ads (aaj ke ads) · ids (har laptop ki IDs) · waiting · today · auto on/off_`;
+      return `\u{1F7E2} Chal raha hai: ${ROLE[cfg.rank]}\nBackup / doosre: ${others.join(', ') || 'koi online nahi'}\nOnline: ${officeName ? laptopList().filter((l) => Date.now() - l.seen < ids.ONLINE).length + ' / ' + laptopList().length : laptops.size} laptop, ${on.length} ID\n_Sawal: ads (aaj ke ads) · ids (har laptop ki IDs) · waiting · today · auto on/off${office ? ' \u00b7 alerts on/off_\n_Sirf ek office se: male status \u00b7 ladies ids 3' : ''}_`;
     }
   });
+
+  const watch = createWatch({ relay, laptops: laptopList, label: officeName || 'Office', online: ids.ONLINE });
 
   const wa = opts.whatsapp({
     authDir: path.join(dataDir, 'whatsapp-login'),
@@ -197,11 +228,17 @@ function createBridge(opts) {
     if (!r.ok) throw new Error('http ' + r.status);
     return r.json();
   }
-  const myCard = () => `?from=${cfg.instanceId}&rank=${cfg.rank}&port=${server.address().port}&ready=${ready() ? 1 : 0}&active=${active ? 1 : 0}&v=${VERSION}&s=${startedAt}`;
+  const myCard = () => `?from=${cfg.instanceId}&rank=${cfg.rank}&port=${server.address().port}&ready=${ready() ? 1 : 0}&active=${active ? 1 : 0}&v=${VERSION}&s=${startedAt}&o=${office}`;
+  const sameOffice = (o) => !office || (offices.cleanId(o) || offices.DEFAULT) === office; // a program before 1.8.0 names no office: it is the first one
 
   async function probe(url, ms) {
+    // a laptop not met yet is first asked who it is, without introducing ourselves: a program of the other office must never count us as its backup
+    if (office && ![...peers.values()].some((x) => x.url === url)) {
+      const w = await peerFetch(url, '/wa/ping', null, ms);
+      if (w.app !== 'mm-wa' || !sameOffice(w.office)) return null;
+    }
     const j = await peerFetch(url, '/wa/ping' + myCard(), null, ms);
-    if (j.app !== 'mm-wa' || j.id === cfg.instanceId) return null;
+    if (j.app !== 'mm-wa' || j.id === cfg.instanceId || !sameOffice(j.office)) return null;
     const p = { id: j.id, url, rank: j.rank, ready: j.ready, active: j.active, misses: 0, seenAt: Date.now(), v: j.v || '', started: j.started || 0 };
     const before = peers.get(j.id);
     if (before && before.started && before.started !== p.started) sent.delete(j.id); // it started again: it needs everything once more
@@ -249,7 +286,7 @@ function createBridge(opts) {
   // Sending the backups what changed. The whole book of messages is some hundreds of KB, and it used to go to every
   // backup laptop after every change. Now only the entries that changed since the last good push go (a few KB), packed
   // small, and the whole state follows only every 5 minutes and when a laptop is met for the first time.
-  const COLLS = ['tickets', 'jobs', 'seen', 'done', 'out', 'waMap', 'notes', 'ids', 'skips', 'skipped', 'del'];
+  const COLLS = ['tickets', 'jobs', 'seen', 'done', 'out', 'waMap', 'notes', 'ids', 'skips', 'skipped', 'del', 'sys'];
   const sent = new Map(); // peer id -> { sig: {collection: Map(key -> text)}, fullAt }
   let pushing = false;
   let pushAgain = false;
@@ -345,12 +382,14 @@ function createBridge(opts) {
       }
     } else if (!should && active) {
       active = false;
+      watch.stop();
       log('now standby');
       note('This laptop is on standby now (' + (ready() ? 'another laptop is in charge' : 'WhatsApp is not connected') + ')');
       await pushState(true);
     }
     if (active) {
       relay.tick();
+      if (office) watch.tick();
       if (relay.autoCheck()) {
         dirty = true;
         rev++;
@@ -466,7 +505,7 @@ function createBridge(opts) {
       const lines = list.slice(0, 15).map((r) => {
         const k = autoreply.sizeOf(r.title);
         const mins = Math.max(0, Math.floor((now - r.lastAt) / 60000));
-        return '#' + r.code + ' ' + r.name + ' \u00b7 ' + (r.laptop || 'Laptop') + (k ? ' \u00b7 ' + k + 'kVA' : '') + (r.price ? ' ' + money(r.price) : '') + ' \u00b7 ' + (mins >= 60 ? Math.floor(mins / 60) + ' ghanta ' + (mins % 60) + ' min' : mins + ' min') + (r.hot ? ' \u{1F525}' : '') + (r.auto === 'sent' ? ' \u{1F916}' : '');
+        return relay.tag(r.code) + ' ' + r.name + ' \u00b7 ' + (r.laptop || 'Laptop') + (k ? ' \u00b7 ' + k + 'kVA' : '') + (r.price ? ' ' + money(r.price) : '') + ' \u00b7 ' + (mins >= 60 ? Math.floor(mins / 60) + ' ghanta ' + (mins % 60) + ' min' : mins + ' min') + (r.hot ? ' \u{1F525}' : '') + (r.auto === 'sent' ? ' \u{1F916}' : '');
       });
       if (list.length > 15) lines.push('... aur ' + (list.length - 15) + ' customer');
       return ['\u23F3 *Jawab ke intezar mein: ' + list.length + '*', '_Sabse purana sabse upar_', '', ...lines, '', '_Jawab: us customer ka message swipe karein_'].join('\n');
@@ -474,6 +513,11 @@ function createBridge(opts) {
     if (/^today$/i.test(t)) {
       const x = relay.todayStats();
       return ['\u{1F4C5} *Aaj ka hisaab*', 'Naye customer message: ' + x.fresh, 'Jawab diye (chat): ' + x.replied, 'Average jawab ka waqt: ' + (x.avgMin === null ? '-' : x.avgMin + ' min'), 'Abhi intezar mein: ' + x.waiting + (x.hot ? ' (\u{1F525} garam: ' + x.hot + ')' : '')].join('\n');
+    }
+    const al = office && /^alerts(?:\s+(on|off))?$/i.exec(t);
+    if (al) {
+      if (al[1]) watch.setOn(al[1].toLowerCase() === 'on');
+      return watch.isOn() ? '\u{1F514} Laptop band hone ki ittila *ON* hai (raat 12 se subah 9 tak khamosh).\nBand karne ke liye: alerts off' : '\u{1F515} Laptop band hone ki ittila *OFF* hai.\nChalane ke liye: alerts on';
     }
     const m = /^auto(?:\s+(on|off))?$/i.exec(t);
     if (m) {
@@ -715,6 +759,7 @@ function createBridge(opts) {
         const lapOff = [...lapAll].filter((x) => !lapOn.has(x)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
         const out = {
           laptops: { on: lapOn.size, all: lapAll.size, off: lapOff.slice(0, 6) },
+          office: officeName, officeWord: office ? offices.OFFICES[office].word : '',
           v: ver, active, canReply: active || !!activePeer(), rank: cfg.rank, quick: cfg.quick, quickOn: !!cfg.quickOn, sound: cfg.sound !== false, desktop: cfg.desktop !== false, winNotice: cfg.winNotice !== false,
           helper: helperAlive(), maxRem: cfg.maxRem, autoOn: !!cfg.autoOn, soundNew: cfg.soundNew, soundReminder: cfg.soundReminder, soundHot: cfg.soundHot, volume: cfg.volume,
           want: wantOpen && Date.now() - wantOpen.at < 60000 ? { key: wantOpen.key, n: wantOpen.n } : null
@@ -737,6 +782,7 @@ function createBridge(opts) {
         const on = [...profiles.values()].filter((x) => Date.now() - x.at < 3 * 60000);
         return reply(res, 200, {
           version: VERSION,
+          office: officeName,
           helper: helperAlive(),
           helperVersion: helperVer,
           rank: cfg.rank,
@@ -861,7 +907,7 @@ function createBridge(opts) {
         const id = 't' + Date.now();
         testRun = { id, at: Date.now(), sound: null, toast: null, whatsapp: null };
         pushAlert({ id, test: true, kind: 'test', sound: cfg.soundNew, volume: cfg.volume, toast: { title: 'Test notification', body: 'If you can read this and heard the sound, alerts work on this laptop.' }, key: '' });
-        wa.send('\u2705 Test: sound, Windows notification and WhatsApp (' + ROLE[cfg.rank] + ').').then(
+        wa.send('\u2705 Test: sound, Windows notification and WhatsApp (' + (officeName ? officeName + ', ' : '') + ROLE[cfg.rank] + ').').then(
           () => (testRun.whatsapp = { ok: true }),
           (e) => (testRun.whatsapp = { ok: false, error: e.message })
         );
@@ -876,7 +922,7 @@ function createBridge(opts) {
       }
       if (p === '/ui/test') {
         try {
-          await wa.send('\u2705 Test: Marketplace WhatsApp is running (' + ROLE[cfg.rank] + ').');
+          await wa.send('\u2705 Test: Marketplace WhatsApp is running (' + (officeName ? officeName + ', ' : '') + ROLE[cfg.rank] + ').');
           return reply(res, 200, { ok: true });
         } catch (e) {
           return reply(res, 200, { ok: false, error: e.message });
@@ -889,6 +935,7 @@ function createBridge(opts) {
 
     if (p === '/wa/ping') {
       const from = url.searchParams.get('from');
+      if (from && !sameOffice(url.searchParams.get('o'))) return reply(res, 409, { ok: false, app: 'mm-wa', office, error: 'other office' });
       if (from && from !== cfg.instanceId) {
         const ip = String(req.socket.remoteAddress).replace(/^::ffff:/, '');
         const known = peers.get(from);
@@ -898,7 +945,7 @@ function createBridge(opts) {
         peers.set(from, { id: from, url: addr, rank: Number(url.searchParams.get('rank')), ready: url.searchParams.get('ready') === '1', active: url.searchParams.get('active') === '1', misses: 0, seenAt: Date.now(), v: url.searchParams.get('v') || '', started });
       }
       const boss = activePeer();
-      return reply(res, 200, { ok: true, app: 'mm-wa', v: VERSION, started: startedAt, id: cfg.instanceId, rank: cfg.rank, ready: ready(), active, activeUrl: active ? null : (boss && boss.url) || null });
+      return reply(res, 200, { ok: true, app: 'mm-wa', office, v: VERSION, started: startedAt, id: cfg.instanceId, rank: cfg.rank, ready: ready(), active, activeUrl: active ? null : (boss && boss.url) || null });
     }
     if (p === '/wa/state') return reply(res, 200, { state: relay.state });
     if (p === '/wa/replies' && req.method === 'POST') {
@@ -932,7 +979,8 @@ function createBridge(opts) {
       const b = await readBody(req);
       if (!active) return reply(res, 409, { ok: false, standby: true });
       seeProfile(b.installId, b.laptop, b.profile);
-      relay.onReplied(b.installId, b.replied);
+      relay.onReplied(b.installId, b.replied, b.repliedChats);
+      relay.onAlerts(b.alerts, b);
       const nextBefore = relay.state.next;
       const reminded = [];
       for (const it of (b.items || []).slice(0, 20)) {

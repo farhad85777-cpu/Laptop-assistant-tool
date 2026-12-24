@@ -139,7 +139,13 @@ function createWhatsApp({ authDir, getOwner, onOwnerMessage, log, lib: injected 
     const media = !!(c.imageMessage || c.audioMessage || c.videoMessage || c.documentMessage || c.stickerMessage || c.contactMessage || c.locationMessage);
     if (!text && !media) return;
     const ctx = (ext && ext.contextInfo) || (c.imageMessage && c.imageMessage.contextInfo) || (c.audioMessage && c.audioMessage.contextInfo) || {};
-    onOwnerMessage({ id: m.key.id, text, media: media && !text, quotedId: ctx.stanzaId || '', at: Number(m.messageTimestamp || 0) * 1000 });
+    // the words of the swiped message: its first line says which office it came from
+    let quotedText = '';
+    if (ctx.quotedMessage) {
+      const q = lib.normalizeMessageContent(ctx.quotedMessage) || {};
+      quotedText = String(q.conversation || (q.extendedTextMessage && q.extendedTextMessage.text) || '').slice(0, 1500);
+    }
+    onOwnerMessage({ id: m.key.id, text, media: media && !text, quotedId: ctx.stanzaId || '', quotedText, at: Number(m.messageTimestamp || 0) * 1000 });
   }
 
   return {
