@@ -154,13 +154,16 @@ function waChatKey(known, c) {
 }
 // 6.9.9: everything the customer wrote since our last answer (read in his chat): what was not sent to WhatsApp yet is sent too, each message on its own and in his order.
 // x = the message already noted for this chat. Returns the extra messages for the outbox.
-function waFillMissing(known, x, said) {
-  const list = (said || []).map((t) => waStrip(String(t)).slice(0, 600) || String(t)).filter(Boolean);
+function waFillMissing(known, x, said, saidAt) {
+  const pairs = (said || []).map((t, i) => ({ t: waStrip(String(t)).slice(0, 600) || String(t), w: String((saidAt || [])[i] || "") })).filter((p) => p.t);
+  const list = pairs.map((p) => p.t);
+  const whenOf = (t) => (pairs.filter((p) => p.t === t).pop() || {}).w || "";
   const k = x.chat;
   const e = known[k];
-  if (!e || !e.rel || !list.length) return [];
   let at = -1;
   list.forEach((t, i) => waSameText(t, x.text) && (at = i));
+  if (at >= 0 && pairs[at].w) x.w = pairs[at].w; // 6.9.11: the time Facebook writes with this message
+  if (!e || !e.rel || !list.length) return [];
   if (at < 0) return []; // the message we know is not among them: not sure, nothing is added
   const have = (e.snt || []).concat(e.msgs || [], e.t ? [e.t] : [], [x.text]);
   const fresh = (t) => {
@@ -171,7 +174,7 @@ function waFillMissing(known, x, said) {
   const early = list.slice(0, at).filter(fresh).slice(-6);
   const late = list.slice(at + 1).filter(fresh);
   if (!early.length && !late.length) return [];
-  const mk = (t, when) => ({ name: x.name, text: t, item: x.item || "", price: x.price || 0, url: x.url || "", at: when, chat: k, looked: true });
+  const mk = (t, when) => ({ name: x.name, text: t, item: x.item || "", price: x.price || 0, url: x.url || "", at: when, chat: k, looked: true, w: whenOf(t) });
   const out = early.map((t, i) => mk(t, x.at - (early.length - i))).concat(late.map((t, i) => mk(t, x.at + 1 + i)));
   const total = (Number(e.cnt) || 1) + out.length;
   const order = early.map((t, i) => out[i]).concat([x], out.slice(early.length));
@@ -181,6 +184,113 @@ function waFillMissing(known, x, said) {
     cnt: total, snt: have.map((t) => String(t).slice(0, 300)).slice(-14)
   }, late.length ? { t: waStrip(late[late.length - 1]) || late[late.length - 1] } : {});
   return out;
+}
+// ---------- 6.9.11: WHEN the customer sent his message ----------
+// The time that Facebook writes with a message ("15:45", "Today at 3:45 PM", "Yesterday at 09:10", "Mon 21:05", "20 December 2026 at 3:45 PM", "20/12/2026, 15:45") -> the moment (ms).
+// Facebook writes it in the time zone this laptop is set to; the moment itself is the same everywhere, and the program shows it in Pakistan time.
+// now = the true time now. Not readable, in the future or far away = 0.
+const WA_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const WA_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function waWhen(label, now, usDates) {
+  let s = String(label || "").toLowerCase().replace(/[\u202f\u00a0\u2009\u200e\u200f]/g, " ").replace(/\s+/g, " ").trim();
+  const m = /(?:^|[^\d:.\/-])(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(?:([ap])\.?\s?m\b\.?)?(?!\.?\d|[:\/])/.exec(" " + s);
+  if (!m) return 0;
+  let h = Number(m[1]);
+  const min = Number(m[2]);
+  if (min > 59 || h > 23 || (m[3] && (h < 1 || h > 12))) return 0;
+  if (m[3]) h = (h % 12) + (m[3] === "p" ? 12 : 0);
+  const rest = (" " + s).replace(m[0], " ").replace(/\bat\b|\bon\b|,/g, " ").replace(/\s+/g, " ").trim();
+  const n = new Date(now);
+  const LATE = now + 3 * 60000; // two clocks are never quite the same
+  const at = (y, mo, d) => {
+    const x = new Date(y, mo, d, h, min, 0, 0);
+    return x.getMonth() === mo && x.getDate() === d ? x.getTime() : 0;
+  };
+  const back = (days) => at2(new Date(n.getFullYear(), n.getMonth(), n.getDate() - days));
+  const at2 = (d) => at(d.getFullYear(), d.getMonth(), d.getDate());
+  let t = 0;
+  let q;
+  if (!rest || rest === "today") {
+    t = back(0);
+    if (t > LATE) t = rest ? 0 : back(1); // "23:50" read just after midnight
+  } else if (rest === "yesterday") t = back(1);
+  else if (WA_DAYS.includes(rest.slice(0, 3)) && /^(sun|mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?)(day)?$/.test(rest)) {
+    let d = (n.getDay() - WA_DAYS.indexOf(rest.slice(0, 3)) + 7) % 7;
+    t = back(d);
+    if (t > LATE) t = back(d + 7);
+  } else {
+    let y = 0;
+    let list = [];
+    const w = rest.replace(/^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\s+/, "");
+    if ((q = /^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3,9})\.?(?: (\d{4}))?$/.exec(w))) (y = Number(q[3]) || 0), (list = [[WA_MONTHS.indexOf(q[2].slice(0, 3)), Number(q[1])]]);
+    else if ((q = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?$/.exec(w))) (y = Number(q[3]) || 0), (list = [[WA_MONTHS.indexOf(q[1].slice(0, 3)), Number(q[2])]]);
+    else if ((q = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(w))) (y = Number(q[1])), (list = [[Number(q[2]) - 1, Number(q[3])]]);
+    else if ((q = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})$/.exec(w))) {
+      y = Number(q[3]) < 100 ? 2000 + Number(q[3]) : Number(q[3]);
+      const dm = [Number(q[2]) - 1, Number(q[1])];
+      const md = [Number(q[1]) - 1, Number(q[2])];
+      list = usDates ? [md, dm] : [dm, md];
+    } else return 0;
+    for (const [mo, d] of list) {
+      if (mo < 0 || mo > 11 || t) continue;
+      let x = at(y || n.getFullYear(), mo, d);
+      if (x > LATE && !y) x = at(n.getFullYear() - 1, mo, d);
+      if (x && x <= LATE) t = x;
+    }
+  }
+  return t && t <= LATE && now - t < 400 * 864e5 ? Math.min(t, now) : 0;
+}
+// how wrong is this laptop's clock? (true time - laptop's time, in ms). Asked from Facebook's own answer header, a tiny question, only when a customer's message goes out
+// and at most every 10 minutes. Not known = 0 (the laptop's clock is believed). Less than 90 seconds is no difference.
+async function waClockOff() {
+  const c = await waGet("waClock", null);
+  const now = Date.now();
+  if (c && now >= c.at && now - c.at < 10 * 60000) return c.off;
+  try {
+    const r = await fetch("https://www.facebook.com/robots.txt", { method: "HEAD", cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(6000) });
+    const t = Date.parse(r.headers.get("date") || "");
+    const mid = (now + Date.now()) / 2;
+    if (t > 1.7e12) {
+      const off = Math.abs(t - mid) < 90000 ? 0 : Math.round(t - mid);
+      await chrome.storage.local.set({ waClock: { at: Date.now(), off: off } });
+      if (off) waDbg({}, "This laptop's clock is " + Math.round(Math.abs(off) / 60000) + " min " + (off > 0 ? "slow" : "fast") + ": message times are corrected");
+      return off;
+    }
+  } catch (e) {
+    /* no answer */
+  }
+  return c && now >= c.at && now - c.at < 24 * 3600e3 ? c.off : 0;
+}
+// -> { sent: the moment he sent it, sq: "exact" (Facebook's own time) / "about" (worked out from "3m") / "seen" (only known when we saw it) }
+function waSentOf(x, off) {
+  try {
+    const seen = x.at + off; // the true moment we saw it
+    const has = Number.isFinite(x.ago);
+    let about = 0;
+    if (has) {
+      // with a wrong clock Facebook's "3m" may be counted from that clock or from the true time: the one that is possible, and nearest to now
+      const two = [x.at - x.ago * 60000, seen - x.ago * 60000].filter((t) => t <= seen + 60000);
+      about = two.length ? Math.max(...two) : 0;
+    }
+    let us = false;
+    try {
+      us = /^en-US$/i.test(chrome.i18n.getUILanguage());
+    } catch (e) {
+      /* day first */
+    }
+    let t = x.w ? waWhen(x.w, seen, us) : 0;
+    if (t && about && !off && x.ago < 60) {
+      // both are known and they are a whole number of (half) hours apart: Facebook writes in another time zone than the laptop's
+      const d = about - t;
+      const half = Math.round(d / 1800000);
+      if (half && Math.abs(d - half * 1800000) < 150000) t += half * 1800000;
+    }
+    if (t) return { sent: t, sq: "exact" };
+    if (about) return { sent: about, sq: "about" };
+    return { sent: seen, sq: "seen" };
+  } catch (e) {
+    return { sent: x.at, sq: "seen" };
+  }
 }
 const waAlnum = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 function waSameText(a, b) {
@@ -830,7 +940,8 @@ async function waLook(items) {
         if (y.at === x.at && y.name === x.name && y.text === x.text) Object.assign(y, { price: x.price, item: x.item, looked: true });
       });
       const known = await waGet("waKnown", {});
-      const more = r && Array.isArray(r.said) && !x.again ? waFillMissing(known, x, r.said) : [];
+      const more = r && Array.isArray(r.said) && !x.again ? waFillMissing(known, x, r.said, r.saidAt) : [];
+      if (x.w) now.forEach((y) => y.at === x.at && y.name === x.name && y.text === x.text && (y.w = x.w));
       if (more.length) {
         now.forEach((y) => y.at === x.at && y.name === x.name && y.text === x.text && (y.n = x.n));
         extra.push(...more);
@@ -936,7 +1047,7 @@ function waNote(msg) {
       const cnt = relay ? (open ? (Number(old.cnt) || 1) + 1 : 1) : 0;
       if (relay) {
         for (let i = outbox.length - 1; i >= 0; i--) if (outbox[i] && outbox[i].again && outbox[i].chat === k) outbox.splice(i, 1);
-        fresh.push({ name: name, text: text, item: c.item || "", price: c.price || 0, url: c.url || (old && old.u) || "", at: now, chat: k, n: cnt });
+        fresh.push({ name: name, text: text, item: c.item || "", price: c.price || 0, url: c.url || (old && old.u) || "", at: now, chat: k, n: cnt, ago: Number.isFinite(c.ago) ? c.ago : undefined });
         dirty = true;
       }
       if (same && c.url && !old.u && old.it && old.it === c.item) {
@@ -950,7 +1061,7 @@ function waNote(msg) {
         if (snt.length || relay) known[k].snt = Array.from(new Set(snt.concat(relay ? [text.slice(0, 300)] : []))).slice(-14);
         dirty = true;
         const x = relay ? fresh[fresh.length - 1] : null;
-        if (x && Array.isArray(c.said)) fresh.push(...waFillMissing(known, x, c.said)); // the chat is open on the page: all he wrote is there
+        if (x && Array.isArray(c.said)) fresh.push(...waFillMissing(known, x, c.said, c.saidAt)); // the chat is open on the page: all he wrote is there
       }
     });
     fresh.sort((a, b) => a.at - b.at).forEach((x) => outbox.push(x));
@@ -1111,7 +1222,8 @@ async function waFlushNow() {
     const id = await identity();
     const idNo = await waIdNo();
     // 6.6.23: "id" never changes for one message / reminder: the program can recognise one it already has (a retry after the internet came back)
-    const out = items.map((x) => Object.assign({}, x, { id: String(x.chat || x.name || "").toLowerCase() + "|" + x.at + "|" + (x.again ? "r" : "m"), item: waIdTag(idNo) + waLine(x), idNo: idNo }));
+    const off = items.length ? await waClockOff() : 0;
+    const out = items.map((x) => Object.assign({}, x, x.again ? {} : waSentOf(x, off), { id: String(x.chat || x.name || "").toLowerCase() + "|" + x.at + "|" + (x.again ? "r" : "m"), item: waIdTag(idNo) + waLine(x), idNo: idNo }));
     const r = await waCall("/wa/msg", { installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: idNo, items: out, replied: Array.from(new Set(replied.map((n) => String(n).split("\u0001")[0]))), repliedChats: replied.map((n) => ({ name: String(n).split("\u0001")[0], chat: String(n).split("\u0001")[1] || String(n).trim().toLowerCase() })), alerts: alerts });
     if (!r || !r.ok) return; // everything is kept for the next try
     if (r && r.ok && Array.isArray(r.skips) && r.skips.length) await waApplySkips(r.skips).catch(() => {});

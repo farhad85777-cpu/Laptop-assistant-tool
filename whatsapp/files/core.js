@@ -91,6 +91,16 @@ const oldKey = (t) => [t.laptop || '', t.profile || '', String(t.name || t.url |
 // 1.7.2: every ticket carries the key of its chat (th), found once when the message comes in (see threadFor) and never changed again:
 // a Facebook ID that shows its name a little differently, or a customer whose name is written differently, stays in the same chat.
 const threadKey = (t) => t.th || oldKey(t);
+// 1.8.1: when the customer sent it, always in Pakistan time (UTC+5, no summer time there), whatever the laptop is set to: "3:45 PM", "24 Dec 2026".
+// q: "exact" = Facebook's own time; "about" = worked out; anything else = only known when it reached us
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function timeLine(ms, q) {
+  const d = new Date(Number(ms) + 5 * 3600e3);
+  if (!(d.getTime() > 1.7e12 && d.getTime() < 4.1e12)) return '';
+  const h = d.getUTCHours();
+  const clock = `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return `\u{1F552} *${q === 'exact' ? '' : q === 'about' ? 'Taqreeban ' : 'Mila: '}${clock}* \u00b7 ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
 // the conversation's own number on Facebook ("e:" = an end-to-end encrypted chat, which has numbers of its own)
 const tidOf = (u) => {
   const m = /\/(e2ee\/)?t\/([^/?#]+)/.exec(String(u || ''));
@@ -275,7 +285,9 @@ class Relay {
 
   // The chat is not answered yet: the same number again, with a short "Reminder" on top.
   remind(m) {
-    const text = clip(stripTime(m.text), 900);
+    // 1.8.1: a reminder for several unanswered messages lists them all; the ticket is the one of the LAST message (before, such a reminder matched none and was lost)
+    const many = (Array.isArray(m.texts) ? m.texts : []).map((x) => clip(stripTime(x), 900)).filter(Boolean).slice(-6);
+    const text = many.length ? many[many.length - 1] : clip(stripTime(m.text), 900);
     const name = clip(m.name, 80);
     const now = this.now();
     if (!m.installId || !text) return null;
@@ -303,7 +315,9 @@ class Relay {
     t.remN = (t.remN || 0) + 1;
     const lines = [`\u23F0 *Reminder ${this.tag(t.code)}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
     if (t.item) lines.push(`\u{1F4E6} ${t.item}`);
-    lines.push(`\u{1F4AC} ${t.text}`, '', '_Abhi tak jawab nahi gaya. Jawab: is message ko swipe karke likhein, ya sirf skip likhein_');
+    // the time of the first message that is still waiting
+    const first = many.length > 1 ? Object.values(this.state.tickets).filter((x) => threadKey(x) === threadKey(t) && x.at <= t.at && !x.sent.length && !(x.fb && x.fb >= x.at) && sameText(norm(x.text), norm(many[0]))).sort((a, b) => b.at - a.at)[0] || t : t;
+    lines.push(`\u{1F4AC} ${many.length > 1 ? many.map((x, i) => `${i + 1}. ${x}`).join('\n') : t.text}`, timeLine(first.cAt || first.at, first.cAt ? first.cQ : 'seen'), '', '_Abhi tak jawab nahi gaya. Jawab: is message ko swipe karke likhein, ya sirf skip likhein_');
     this.say(lines.join('\n'), t.code, { kind: 'msg', rem: true });
     this.changed();
     return t.code;
@@ -398,6 +412,8 @@ class Relay {
       chat: clip(m.chat, 160),
       rawName: m.name == null ? '' : String(m.name),
       itemAt: m.at == null ? undefined : m.at,
+      cAt: Number(m.sent) > 1.7e12 && Number(m.sent) < 4.1e12 ? Number(m.sent) : now,
+      cQ: Number(m.sent) > 1.7e12 && Number(m.sent) < 4.1e12 ? (['exact', 'about'].includes(m.sq) ? m.sq : 'seen') : 'seen',
       at: now,
       u: now
     };
@@ -407,7 +423,7 @@ class Relay {
     const lines = [`*${this.tag(code)}*  ${where(t)}`, `\u{1F464} ${t.name || 'Customer'}`, `\u{1F194} ${t.profile}`];
     if (hk) lines.splice(1, 0, hk === 'details' ? '\u{1F525} *GARAM CUSTOMER*: number / address / postcode diya hai' : '\u{1F525} *GARAM CUSTOMER*: khareedne ki baat kar raha hai');
     if (t.item) lines.push(`\u{1F4E6} ${t.item}`);
-    lines.push(`\u{1F4AC} ${t.text}`, '', '_Jawab: is message ko swipe karke likhein_');
+    lines.push(`\u{1F4AC} ${t.text}`, timeLine(t.cAt, t.cQ), '', '_Jawab: is message ko swipe karke likhein_');
     this.say(lines.join('\n'), code, { kind: 'msg' });
     this.changed();
     return code;

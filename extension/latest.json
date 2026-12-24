@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.10",
-  "built": "2026-12-24T09:51:35Z",
+  "version": "6.9.11",
+  "built": "2026-12-24T15:20:11Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "6d087181c2cf0840e870a85dcbcf4e916f8d436d808e13ab0c8fef30f432ec31",
+      "sha256": "9ab1de5be036fe072882beaef6cd7f7c8e7eb24015e5c2f8a6cb2858ed05cb40",
       "size": 51733
     },
     {
@@ -26,8 +26,8 @@
     },
     {
       "path": "content.js",
-      "sha256": "d5f6479a6538d88671ba52e522ad7d3550d5d17cf5b8b45547a6b6ebb2058a6c",
-      "size": 25613
+      "sha256": "300aa70a4dc7bcce9c25fc777318a4d35a7aa2200eff076541aaad67ccfa5466",
+      "size": 26138
     },
     {
       "path": "fonts/OFL-Sora.txt",
@@ -106,7 +106,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "df965b2e7ddf40273e1f0403b1d7d296d186592ec88d4e8850832471542a43cf",
+      "sha256": "84a3fb549d2416f6783d1062ff0b40c7511350ecf8b8f01cd10a3265a55a0e86",
       "size": 1468
     },
     {
@@ -155,8 +155,8 @@
       "size": 21689
     },
     {
-      "path": "sw-6.9.10.js",
-      "sha256": "aa66816806daf505161bc4d425ee900e6d4d62203e6d60703a9cbe74e45e0068",
+      "path": "sw-6.9.11.js",
+      "sha256": "a414d9af9e35997252bdbffd226db023d792437efeef65b791036f218f6c11f1",
       "size": 263
     },
     {
@@ -176,13 +176,13 @@
     },
     {
       "path": "wa.js",
-      "sha256": "eccf4eb9221f69fa2676375ce0f848753b706bebacd5401e676dc7439f672295",
-      "size": 90611
+      "sha256": "4a34eba5a96b65b488de482fa73f95f40914ad5abe0d2c546016e505987029c8",
+      "size": 96952
     },
     {
       "path": "wasend.js",
-      "sha256": "baf243e0dc9da3560ffbc3b8409cea20e1072ac6553f5ffdaf0c59ae7d3e6f4a",
-      "size": 61114
+      "sha256": "e9c70999ac05f4ebf76bcb58ed0e69e2d5d1a34759f558f3d80e92b1506ffebd",
+      "size": 61440
     },
     {
       "path": "zoom.js",
@@ -194,5 +194,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.10: two offices (ladies / male); a reply counts as sent only when Facebook has it; customers are read inside the Marketplace folder; 50 IDs"
+  "note": "6.9.11: every customer message says when it was sent (Pakistan time)"
 }

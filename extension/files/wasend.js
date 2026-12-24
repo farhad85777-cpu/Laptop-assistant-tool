@@ -596,10 +596,12 @@
 
   // 6.9.9: what the customer wrote since our last answer, oldest first. Only rows that Facebook itself labels "Message sent ... by <his name>: ..." count: a notice of
   // Facebook ("started this chat", "Rate ...") is never taken for his words. Nothing labelled = nothing said here (the last message comes from the list as before).
+  // 6.9.11: { said: [words], saidAt: [the time Facebook writes with each, as it stands there: "15:45", "Today at 3:45 PM"] }
   function saidSince(list, name) {
+    const none = { said: [], saidAt: [] };
     try {
       const first = squash(clean(name).split(" ")[0]);
-      if (!first) return [];
+      if (!first) return none;
       let out = [];
       unitsOf(list).forEach((row) => {
         const texts = [row.getAttribute("aria-label") || ""].concat(Array.from(row.querySelectorAll("[aria-label]")).slice(0, 6).map((e) => e.getAttribute("aria-label")), textsOf(row)).filter(Boolean);
@@ -608,15 +610,16 @@
           return;
         }
         for (const t of texts) {
-          const m = /^(?:message\s+)?sent\s+[\s\S]{0,40}?\s+by\s+([^:]{1,60}):\s*([\s\S]*)$/i.exec(clean(t).replace(/^enter\s*,?\s*/i, ""));
-          if (!m || squash(m[1].split(" ")[0]) !== first || !clean(m[2])) continue;
-          out.push(clean(m[2]).slice(0, 600));
+          const m = /^(?:message\s+)?sent\s+([\s\S]{0,40}?)\s+by\s+([^:]{1,60}):\s*([\s\S]*)$/i.exec(clean(t).replace(/^enter\s*,?\s*/i, ""));
+          if (!m || squash(m[2].split(" ")[0]) !== first || !clean(m[3])) continue;
+          out.push({ t: clean(m[3]).slice(0, 600), w: clean(m[1]).slice(0, 40) });
           break;
         }
       });
-      return out.slice(-8);
+      out = out.slice(-8);
+      return { said: out.map((x) => x.t), saidAt: out.map((x) => x.w) };
     } catch (e) {
-      return [];
+      return none;
     }
   }
   window.mmSaid = saidSince; // used by content.js
@@ -734,7 +737,7 @@
     // the folder has nothing marked as unread (Facebook may take the mark away the moment Messenger opens): the customers who wrote in the last minutes are taken
     if (state === "open" && !un.length) un = folder.filter((r) => !r.you && r.min <= 15);
     const plainUn = plain.filter((r) => r.unread);
-    const out = (r, mp, src) => ({ name: clean(r.name).slice(0, 80), text: clean(r.text).slice(0, 600), you: !!r.you, item: clean(r.item).slice(0, 90), price: 0, url: r.url || "", grp: mp ? false : !!r.grp, mp: mp ? 1 : 0, src: src });
+    const out = (r, mp, src) => ({ name: clean(r.name).slice(0, 80), text: clean(r.text).slice(0, 600), you: !!r.you, item: clean(r.item).slice(0, 90), price: 0, url: r.url || "", grp: mp ? false : !!r.grp, mp: mp ? 1 : 0, src: src, ago: r.ago });
     const seen = new Set();
     const uniq = (l) => l.filter((r) => { const k = (r.url || r.name).toLowerCase(); return !seen.has(k) && seen.add(k); });
     return {
@@ -767,7 +770,7 @@
     const kva = (t) => (/(\d{1,2}(?:\.\d)?)\s*-?\s*k\s*v\s*a/i.exec(String(t || "")) || [])[1];
     const differs = kva(job.item) && kva(title) && kva(job.item) !== kva(title); // another listing's box
     const cNow = findChat(job, direct);
-    return { price: ad && !differs ? ad.price : 0, item: job.item || title, said: cNow ? saidSince(cNow.list, job.name) : [] };
+    return Object.assign({ price: ad && !differs ? ad.price : 0, item: job.item || title }, cNow ? saidSince(cNow.list, job.name) : { said: [], saidAt: [] });
   }
 
   async function send(job, direct, ms) {

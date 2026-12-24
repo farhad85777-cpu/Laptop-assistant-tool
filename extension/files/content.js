@@ -167,7 +167,7 @@
         const dot = name.indexOf(" · "); // "Customer · Item" titles
         const ad = adNear(box);
         const url = box.closest('[role="main"]') && /\/t\/[^/]+/.test(location.pathname) ? location.origin + location.pathname : threadNear(box);
-        out.push({ name: dot > 0 ? name.slice(0, dot) : name, text: pm.you ? "You: " + pm.text : pm.text, you: pm.you, item: (dot > 0 ? name.slice(dot + 3) : "") || ad.title, price: ad.price, url: url, grp: dot < 0 && !ad.title && memberList(name), src: "open", said: window.mmSaid ? window.mmSaid(box, dot > 0 ? name.slice(0, dot) : name) : undefined });
+        out.push({ name: dot > 0 ? name.slice(0, dot) : name, text: pm.you ? "You: " + pm.text : pm.text, you: pm.you, item: (dot > 0 ? name.slice(dot + 3) : "") || ad.title, price: ad.price, url: url, grp: dot < 0 && !ad.title && memberList(name), src: "open", ...(window.mmSaid ? window.mmSaid(box, dot > 0 ? name.slice(0, dot) : name) : {}) });
       }
     });
     return out;
@@ -225,6 +225,14 @@
   const folderWord = (l) => /^marketplace$/i.test(clean(String(l || "").split(/\s*[\u00b7\u2022]\s*/)[0]));
   const rowUnread = (a, lines) => /unread message/i.test(lines.join(" ")) || !!(a.querySelector && a.querySelector('[aria-label="Mark as read" i], [aria-label^="Unread" i]'));
   // one row of a chat list -> what it says (null = not a chat). Also used by wasend.js for the rows of the Marketplace folder
+  // 6.9.11: how long ago the last message came, from the row's little time ("now", "3m", "2h"), in minutes. Days and weeks say no time of day: undefined
+  function agoOf(lines) {
+    for (let i = lines.length - 1; i >= 1; i--) {
+      const m = /(?:^|[\u00b7\u2022]\s*)(?:(just now|now)|(\d{1,2})\s*(m|mins?|minutes?|h|hrs?|hours?)(?:\s+ago)?)$/i.exec(lines[i]);
+      if (m) return m[1] ? 0 : Number(m[2]) * (/^m/i.test(m[3]) ? 1 : 60);
+    }
+    return undefined;
+  }
   function chatRow(a, href) {
       const lines = String(a.innerText || "")
         .split("\n")
@@ -243,7 +251,7 @@
         item = name.slice(dot + 3).slice(0, 90);
         name = name.slice(0, dot);
       }
-      return { unread: unread, name: name, text: text.slice(0, 600), you: pm.you, item: item, url: href ? threadUrl(href) : "", grp: groupRow(a, lines[0], pm) };
+      return { ago: agoOf(lines), unread: unread, name: name, text: text.slice(0, 600), you: pm.you, item: item, url: href ? threadUrl(href) : "", grp: groupRow(a, lines[0], pm) };
   }
   window.mmChatRow = chatRow;
   function fromChatList() {
@@ -277,7 +285,7 @@
         else if (rows.length) chats = [rows[0]];
         else chats = [];
       }
-      return chats.slice(0, 40).map((c) => ({ said: c.said || undefined, name: clean(c.name).slice(0, 80), text: clean(c.text).slice(0, 600), you: !!c.you, item: clean(c.item).slice(0, 90), price: c.price || 0, url: c.url || "", grp: !!c.grp, src: c.src || (c.unread ? "unread" : "row") }));
+      return chats.slice(0, 40).map((c) => ({ said: c.said || undefined, saidAt: c.saidAt || undefined, ago: c.ago, name: clean(c.name).slice(0, 80), text: clean(c.text).slice(0, 600), you: !!c.you, item: clean(c.item).slice(0, 90), price: c.price || 0, url: c.url || "", grp: !!c.grp, src: c.src || (c.unread ? "unread" : "row") }));
     } catch (e) {
       return [];
     }

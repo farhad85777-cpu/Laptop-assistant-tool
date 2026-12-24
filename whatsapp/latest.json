@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.8.0",
-  "built": "2026-12-24T09:16:07Z",
+  "version": "1.8.1",
+  "built": "2026-12-24T15:20:11Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "3eb1ef94b5890ca727158b106142685c8733b0ace5bcb4cf3f0ac14f9f0643f4",
+      "sha256": "25cec9739d3218e48acc5d8c3d4333e1d624121c5b7ab3bcddc71d0fa0134b83",
       "size": 6
     },
     {
@@ -16,8 +16,8 @@
     },
     {
       "path": "core.js",
-      "sha256": "4f379c5820fd6f7638f13be4f86fe4500c19fb9f94cec5536058e93cd197b039",
-      "size": 63155
+      "sha256": "e362ffc6e8bbb6048682e744a772efc739686b968a3f11b195463965b18b4575",
+      "size": 64958
     },
     {
       "path": "fonts/inter-latin-400-normal.woff2",
@@ -91,7 +91,7 @@
     },
     {
       "path": "server.js",
-      "sha256": "1f14c30fcd8581552f2b971a38478b2ea2b3edf393cac6f59e9f22052eb174a0",
+      "sha256": "ddfde00d53b66028b6f21ad31a2f02b9e8311175b4bcfd56366b1636e2f2d25e",
       "size": 50821
     },
     {
@@ -119,5 +119,5 @@
     "defaults.json"
   ],
   "delete": [],
-  "note": "Two offices on one WhatsApp number (#Ladies12 / #Male12), laptop-off alerts, daily summary, chats kept 30 days"
+  "note": "Every customer message shows its time and date in Pakistan time; reminders for several messages work again"
 }
