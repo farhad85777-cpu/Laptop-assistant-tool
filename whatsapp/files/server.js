@@ -16,9 +16,9 @@ const { createWatch } = require('./watch');
 
 const VERSION = (() => {
   try {
-    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.8.1';
+    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.8.2';
   } catch (e) {
-    return '1.8.1';
+    return '1.8.2';
   }
 })();
 const UPDATE_URL = 'https://raw.githubusercontent.com/farhad85777-cpu/laptop-assistant-tool/main/whatsapp/';

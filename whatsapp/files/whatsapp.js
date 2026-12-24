@@ -3,6 +3,7 @@
 // every other chat is ignored, and no old history is downloaded.
 const fs = require('fs');
 const path = require('path');
+const { createLogin } = require('./login');
 
 const digits = (jid) => String(jid || '').split('@')[0].split(':')[0];
 
@@ -12,6 +13,9 @@ function createWhatsApp({ authDir, getOwner, onOwnerMessage, log, lib: injected 
   let lib = injected || null; // the real library is loaded when the first connection starts (the tests hand in a pretend one)
   let stopped = false;
   let timer = null;
+  const login = createLogin(authDir, log);
+  let restored = false; // running on the safe copy, and WhatsApp has not accepted it yet
+  let note = ''; // why a new QR code is shown
   let fails = 0; // connection attempts in a row that did not work: the waiting time grows, so a bad line is not hammered
   const verFile = path.join(path.dirname(authDir), 'wa-version.json');
 
@@ -29,6 +33,12 @@ function createWhatsApp({ authDir, getOwner, onOwnerMessage, log, lib: injected 
   async function connect() {
     lib = lib || (await import('@whiskeysockets/baileys'));
     const pino = (await import('pino')).default;
+    const healed = login.heal();
+    if (healed === 'restored') restored = true;
+    if (healed === 'new') {
+      restored = false;
+      note = 'The WhatsApp login file on this laptop was damaged (often after a sudden power off). Scan the new QR code with the sending phone. In the phone, log out the old entry of this laptop under Linked devices.';
+    }
     const { state, saveCreds } = await lib.useMultiFileAuthState(authDir);
     info.linked = !!state.creds.me;
     // The WhatsApp Web version is looked up at most once a day (it is a big download); every reconnect used to repeat it.
@@ -66,16 +76,26 @@ function createWhatsApp({ authDir, getOwner, onOwnerMessage, log, lib: injected 
       )
     );
     sock = s;
-    s.ev.on('creds.update', saveCreds);
+    s.ev.on('creds.update', async () => {
+      try {
+        await saveCreds();
+        if (s === sock && !stopped) login.keep();
+      } catch (e) {
+        log('whatsapp: login not saved: ' + e.message);
+      }
+    });
     s.ev.on('connection.update', (u) => {
       if (s !== sock) return;
       if (u.qr) {
         info.qr = u.qr;
         info.linked = false;
-        info.error = '';
+        info.error = note;
       }
       if (u.connection === 'open') {
         fails = 0;
+        restored = false;
+        note = '';
+        login.keep();
         info.connected = true;
         info.linked = true;
         info.qr = '';
@@ -89,8 +109,9 @@ function createWhatsApp({ authDir, getOwner, onOwnerMessage, log, lib: injected 
         const code = u.lastDisconnect && u.lastDisconnect.error && u.lastDisconnect.error.output && u.lastDisconnect.error.output.statusCode;
         log('whatsapp: closed ' + (code || ''));
         if (stopped) return;
-        if (code === lib.DisconnectReason.loggedOut) {
-          fs.rmSync(authDir, { recursive: true, force: true });
+        if (code === lib.DisconnectReason.loggedOut || (restored && code === lib.DisconnectReason.badSession)) {
+          restored = false;
+          login.wipe();
           info.linked = false;
           info.number = '';
           info.error = 'WhatsApp was logged out from the phone. Scan the new QR code to link it again.';
@@ -191,7 +212,9 @@ function createWhatsApp({ authDir, getOwner, onOwnerMessage, log, lib: injected 
       try {
         old && old.end(undefined);
       } catch (e) {}
-      fs.rmSync(authDir, { recursive: true, force: true });
+      login.wipe();
+      restored = false;
+      note = '';
       info.connected = info.linked = false;
       info.qr = info.number = '';
       later(1000);

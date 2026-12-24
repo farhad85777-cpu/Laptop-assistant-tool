@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.8.1",
-  "built": "2026-12-24T15:20:11Z",
+  "version": "1.8.2",
+  "built": "2026-12-24T16:44:38Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "25cec9739d3218e48acc5d8c3d4333e1d624121c5b7ab3bcddc71d0fa0134b83",
+      "sha256": "e7066ea517cbc9e563967997e5cf2e3a899250403dac6fbaa25bb6b1815d16ca",
       "size": 6
     },
     {
@@ -65,6 +65,11 @@
       "size": 7346
     },
     {
+      "path": "login.js",
+      "sha256": "8ab78c6d1f926f94848576d9347cfa6212d876b9a195a2d934be44866b05c23f",
+      "size": 4347
+    },
+    {
       "path": "main.js",
       "sha256": "73c1399134c4694edf18134e34e566ca5ffe7c7609b0c9964125bfad7259e9f6",
       "size": 1657
@@ -91,7 +96,7 @@
     },
     {
       "path": "server.js",
-      "sha256": "ddfde00d53b66028b6f21ad31a2f02b9e8311175b4bcfd56366b1636e2f2d25e",
+      "sha256": "25fed89ce6c3c91175d8620801ba1c23dfbe97986b101433e21863881fff9f8f",
       "size": 50821
     },
     {
@@ -111,13 +116,13 @@
     },
     {
       "path": "whatsapp.js",
-      "sha256": "cb6acb41109eb35d6e299abd7b1496fefcbeda96812e54f8db1bec1754aeb5b2",
-      "size": 8066
+      "sha256": "f1c7c9d45e2de2f8b17b26c94883b678db4786aa3fa562ab476f15e13b9756db",
+      "size": 8947
     }
   ],
   "keep": [
     "defaults.json"
   ],
   "delete": [],
-  "note": "Every customer message shows its time and date in Pakistan time; reminders for several messages work again"
+  "note": "WhatsApp login heals itself after a sudden power off, or shows a new QR code at once"
 }
