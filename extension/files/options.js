@@ -72,8 +72,11 @@ function refreshStatus() {
       show("server", { main: "Connected", small: "Last report " + ago(st.lastOk) + (info.pending ? " - one report is waiting to be sent" : "") }, "ok");
       $("vpn").hidden = true;
     } else if (st.lastErr) {
-      show("server", { main: "Not connected", small: st.lastErr }, "bad");
-      $("vpn").hidden = st.lastErrKind !== "network";
+      // 6.9.13: the old dashboard is not used any more (messages go to WhatsApp, the line "WhatsApp" says whether that works): no warning when it is off
+      if (st.lastErrKind === "network") show("server", { main: "Off (the old dashboard is not needed)" }, "ok");
+      else show("server", { main: "Not connected", small: st.lastErr }, "bad");
+      $("vpn").hidden = true;
+      $("check").style.display = st.lastErrKind === "network" ? "none" : "";
       if (st.lastErrKind === "license") show("server", { main: "License ended", small: st.lastErr }, "bad");
       if (st.lastErrKind === "config" || !(info.urls || []).length) {
         show("server", { main: "Wrong extension folder", small: "This is the empty template folder. Remove it and load the folder of this laptop from 2-EACH-LAPTOP (for example Laptop-01), or download it from the dashboard: Settings > Download extensions." }, "bad");

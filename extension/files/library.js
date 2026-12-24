@@ -194,6 +194,15 @@
     return { m: m, body: b, foot: f };
   }
 
+  // 6.9.13: an ad list that is open for editing is not replaced by ads that another profile shares; and new ads are shown here at once
+  chrome.runtime.onMessage.addListener((m, s, send) => {
+    if (m && m.type === "libBusy" && document.querySelector(".modal")) send(true);
+  });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !ch.libSyncInfo || !ch.libSyncInfo.newValue || section !== "ads" || document.querySelector(".modal")) return;
+    render();
+    toast("New ads received" + (ch.libSyncInfo.newValue.by ? " from " + ch.libSyncInfo.newValue.by : ""));
+  });
   async function load() {
     const s = await chrome.storage.local.get(["profileName", "detectedName"]);
     profileName = s.profileName || s.detectedName || "";
@@ -261,7 +270,7 @@
   }
 
   // ---------------- Ads (one place: photos + titles line by line + one description) ----------------
-  const STEP = 5; // every next ad is £5 more
+  const STEP = 5; // how the list is stored; the price of each ad comes from batchPrices (local.js)
   function renderAds() {
     const bar = el("div", { class: "bar" });
     add(bar, el("h2", {}, "Ads"), el("span", { class: "muted" }, "Choose the photos, write the titles line by line, set the first price. Then post them on Facebook one by one."), el("div", { class: "sp" }));
@@ -269,7 +278,7 @@
       const sb = el("button", { class: "btn" }, "Share with all profiles on this laptop");
       sb.onclick = async () => {
         sb.disabled = true;
-        const r = await shareToFolder();
+        const r = await shareToAll();
         sb.disabled = false;
         toast(r.ok ? "Shared - the other profiles get these ads within a minute" : r.error);
       };
@@ -291,7 +300,7 @@
       if (bt.slots[0] && bt.slots[0].photo) ph.appendChild(img(bt.slots[0].photo));
       else ph.innerHTML = typeof bkModel === "function" ? '<span style="display:block;transform:scale(1.7)">' + bkModel() + "</span>" : "No photo"; // 6.9.0 Blue Keys: the small 3D generator
       const bd = el("div", { class: "bd" });
-      const prices = bt.slots.map((s) => s.price);
+      const prices = batchPrices(bt, lib);
       const lo = Math.min.apply(null, prices);
       const hi = Math.max.apply(null, prices);
       add(bd, el("div", { class: "t" }, bt.name), el("div", { class: "p" }, gbp(lo) + (hi !== lo ? " - " + gbp(hi) : "")));
@@ -363,7 +372,7 @@
     const cond = selectOf(CONDITIONS, st.condition);
     cond.onchange = () => (st.condition = cond.value);
     const r = el("div", { class: "row" });
-    add(r, field("3. First price (\u00a3)", start, "each next ad is \u00a3" + STEP + " more"), field("Condition", cond));
+    add(r, field("3. First price (\u00a3)", start, "every ad and every ID gets its own price: this one up to \u00a3" + PRICE_SPREAD + " more"), field("Condition", cond));
     b.appendChild(r);
 
     // preview
@@ -371,7 +380,7 @@
     const table = el("table", { class: "list", style: "margin-top:10px" });
     const tw = el("div", { class: "card tw", style: "margin-top:10px;box-shadow:none" });
     tw.appendChild(table);
-    add(b, el("label", { class: "f" }, "Preview"), sumBox, tw);
+    add(b, el("label", { class: "f" }, "Preview" + (lib.settings.idNo ? " (prices of ID " + lib.settings.idNo + ", other IDs get others)" : "")), sumBox, tw);
 
     // 4. description
     const desc = el("textarea", { style: "min-height:200px;font-size:13px" });
@@ -410,13 +419,14 @@
       ["#", "Photo", "Title", "Price"].forEach((h) => hr.appendChild(el("th", {}, h)));
       table.appendChild(hr);
       const base = Number(st.start) || 0;
+      const mineP = pricesFrom(base, n, st.id || lib.nextId, lib.settings.idNo);
       for (let i = 0; i < n; i++) {
         const tr = el("tr");
         const ph = el("td");
         const im = img(st.photos[i]);
         im.style.cssText = "width:44px;height:44px;border-radius:8px;object-fit:cover;display:block";
         ph.appendChild(im);
-        add(tr, el("td", {}, String(i + 1)), ph, el("td", {}, tl[i]), el("td", { style: "font-weight:700;white-space:nowrap" }, base ? gbp(base + STEP * i) : "-"));
+        add(tr, el("td", {}, String(i + 1)), ph, el("td", {}, tl[i]), el("td", { style: "font-weight:700;white-space:nowrap" }, base ? gbp(mineP[i]) : "-"));
         table.appendChild(tr);
       }
       if (!n) {
@@ -609,7 +619,7 @@
     // ---- Send to the other profiles (through the main laptop) ----
     const sc = el("div", { class: "card pad", style: "margin-bottom:14px" });
     sc.appendChild(el("h2", { style: "margin:0 0 6px;font-size:18px" }, "Send these ads to your other profiles"));
-    sc.appendChild(el("div", { class: "help", style: "margin-top:0" }, "Share with all profiles on this laptop: the first time Chrome asks for a folder - choose C:\\Marketplace Monitor\\Extension and allow saving. Within about a minute every open profile gets the same ads, photos, locations and description, and keeps its own ID number and posted list. No main laptop needed. Only this laptop gets them - other laptops never do."));
+    sc.appendChild(el("div", { class: "help", style: "margin-top:0" }, "Share with all profiles on this laptop: one click, the Laptop Assistant passes the ads on. Within about a minute every open profile gets the same ads, photos, locations and description, and keeps its own ID number and posted list. No main laptop needed. Only this laptop gets them - other laptops never do."));
     const srow = el("div", { class: "bar", style: "margin:14px 0 0" });
     const out = el("div", { class: "help" });
     const sendBtn = (which, label, cls) => {
@@ -617,7 +627,7 @@
       b.onclick = async () => {
         b.disabled = true;
         out.textContent = "Sending...";
-        const r = await shareToFolder();
+        const r = await shareToAll();
         b.disabled = false;
         out.textContent = r.ok ? "Sent " + new Date(r.at).toLocaleTimeString() + ". The other profiles pick it up within about a minute (Chrome must be open there)." : "Not sent: " + r.error;
         out.style.color = r.ok ? "var(--ok)" : "var(--bad)";

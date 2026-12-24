@@ -328,12 +328,27 @@ function recordPost(st, f) {
   st.posts.unshift(e);
   return e;
 }
+// ---------- prices: every ad and every ID its own (6.9.13) ----------
+// The first price is the start; the price of an ad lies between it and £80 more, in steps of £5 (17 prices), mixed up.
+// In one ID no two ads of a list have the same price, and one ad has a different price in the IDs 1 - 17; the IDs 18 - 34, 35 - 51 ... are mixed in another way again.
+// The same ID always gets the same prices, so nothing changes between filling the form and answering the customer.
+const PRICE_STEP = 5;
+const PRICE_SPREAD = 80;
+function pricesFrom(base, count, listId, idNo) {
+  const steps = PRICE_SPREAD / PRICE_STEP + 1; // 17, a prime number: that is why no price comes twice
+  const mix = shuffled(Array.from({ length: steps }, (_, i) => i * PRICE_STEP), 104729 + 31 * (Number(listId) || 0));
+  const n = Math.max(1, Number(idNo) || 1) - 1;
+  const k = 1 + (Math.floor(n / steps) % (steps - 1));
+  return Array.from({ length: count }, (_, i) => (base > 0 ? base + mix[(n + k * i) % steps] : 0));
+}
+const batchPrices = (b, st) => pricesFrom(Number((b.slots[0] || {}).price) || 0, b.slots.length, b.id, st.settings.idNo);
+
 function runView(st) {
   const run = st.run;
   if (!run) return null;
   const b = st.batches.find((x) => x.id === run.batchId);
   if (!b) return null;
-  const slots = b.slots.map((s, i) => Object.assign({}, s, { index: i, location: run.locations[i] || "", result: run.results[i] || null, duplicate: !run.results[i] && isDup(st, s.title) }));
+  const slots = b.slots.map((s, i) => Object.assign({}, s, { index: i, price: run.prices ? run.prices[i] || s.price : s.price, location: run.locations[i] || "", result: run.results[i] || null, duplicate: !run.results[i] && isDup(st, s.title) }));
   return Object.assign({}, run, { batch: Object.assign({}, b, { slots: slots }) });
 }
 
@@ -359,7 +374,7 @@ async function localExt(method, path, body, cfg) {
     const b = st.batches.find((x) => x.id === Number(body.batchId));
     if (!b) return { ok: false, error: "Batch not found" };
     st.run = null; // a new start never keeps the places of an old run reserved
-    st.run = { batchId: b.id, batchName: b.name, total: b.slots.length, index: 0, results: [], locations: nextLocations(st, b.slots.length), startedAt: Date.now(), mode: body.mode === "tabs" ? "tabs" : "one" };
+    st.run = { batchId: b.id, batchName: b.name, total: b.slots.length, index: 0, results: [], locations: nextLocations(st, b.slots.length), prices: batchPrices(b, st), startedAt: Date.now(), mode: body.mode === "tabs" ? "tabs" : "one" };
     await libSave(st);
     return ok({ run: runView(st) });
   }
@@ -377,7 +392,7 @@ async function localExt(method, path, body, cfg) {
     const s = b.slots[slot];
     const loc = libClean(body.location, 120) || run.locations[slot] || "";
     if (body.action === "posted") {
-      recordPost(st, { title: s.title, price: s.price, photo: s.photo, batchId: b.id, slot: slot, location: loc, adName: b.name });
+      recordPost(st, { title: s.title, price: (run.prices && run.prices[slot]) || s.price, photo: s.photo, batchId: b.id, slot: slot, location: loc, adName: b.name });
       run.results[slot] = { status: "posted", location: loc, ts: Date.now() };
     } else run.results[slot] = { status: "skipped", location: "", ts: Date.now() };
     let next = slot + 1;

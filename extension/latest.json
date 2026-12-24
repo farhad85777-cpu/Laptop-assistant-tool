@@ -1,13 +1,13 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.12",
-  "built": "2026-12-24T19:14:27Z",
+  "version": "6.9.13",
+  "built": "2026-12-24T21:55:58Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "5341bfc8078443b1a485cb2e0cc56f867b537a782bdf199fd9b9b380a7cbe0b4",
-      "size": 52132
+      "sha256": "d354d439695d55a53033ee0430f5ba76fadd6a2f0df46df8496d9b9bf572250e",
+      "size": 52412
     },
     {
       "path": "bkmodel.js",
@@ -86,13 +86,13 @@
     },
     {
       "path": "library.js",
-      "sha256": "70408607433f0150a3fdd5dd4dfaedc875b667ae51d3abd14e18956aec495106",
-      "size": 34187
+      "sha256": "18d4288ae9a69f563c6ff524c65fbbfc8b40ac6fde59fb41f6c5202497940198",
+      "size": 34995
     },
     {
       "path": "libshare.js",
-      "sha256": "b785b8a349d45138790b0ddb5dc35d64c221438fab91975065c1921e62d2d135",
-      "size": 4662
+      "sha256": "62da6110810f44085519d26350113bb8266d7436b97b10d8308378605610a42c",
+      "size": 9679
     },
     {
       "path": "listing.js",
@@ -101,8 +101,8 @@
     },
     {
       "path": "local.js",
-      "sha256": "8cec9bbf3b81e281f7e83d68974f3dc89fa3b1e075a779d4eb6261b375df31cc",
-      "size": 27566
+      "sha256": "72a20596573006244302f3e132dddff668934fb276301b534769f35be0426615",
+      "size": 28809
     },
     {
       "path": "managed_schema.json",
@@ -111,7 +111,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "75c000626d355f5bd001304062676cdc451e590c44718a0e248aea70b9c4bb6d",
+      "sha256": "cc86076076b49ac6befb4e034881379510cc4fbdaaa500c123f81656f2afec0a",
       "size": 1468
     },
     {
@@ -126,8 +126,8 @@
     },
     {
       "path": "options.js",
-      "sha256": "5b47259035963fd46429c4e893531c144925b1560a66b264198df5d5e2745be5",
-      "size": 17711
+      "sha256": "0cd6560d5f56556108b98bf9637b793e754d3994484dd2cb5e62e7d7775d2609",
+      "size": 18036
     },
     {
       "path": "popup.css",
@@ -141,8 +141,8 @@
     },
     {
       "path": "popup.js",
-      "sha256": "cd6705920170beb4cfa9856fa5333821e6783c5cb6e158f2ca81d8acc2283370",
-      "size": 16953
+      "sha256": "53f662d7a9ea6a108fc0fa2b292cfd784441c2434b664b27440473a3653b930d",
+      "size": 16945
     },
     {
       "path": "quietvideo.js",
@@ -160,8 +160,8 @@
       "size": 21689
     },
     {
-      "path": "sw-6.9.12.js",
-      "sha256": "c309c1c1388ea4c744e0cd4a878fcee1d38387abef189657a57652c023f34d64",
+      "path": "sw-6.9.13.js",
+      "sha256": "854229edc9d8e305bb7eb8ca618ea0e7f48dca9cc75924ef4ef063dad3b2486b",
       "size": 263
     },
     {
@@ -199,5 +199,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.12: ID numbers by themselves, sign on the icon (no contact, locked ID, Marketplace closed), note for photo and voice messages"
+  "note": "6.9.13: Share with all profiles in one click, a different price for every ad and every ID, no old dashboard warning"
 }

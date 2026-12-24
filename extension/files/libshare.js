@@ -1,8 +1,87 @@
 // Share the Ads Library with every Chrome profile on this laptop - no main laptop needed.
-// All profiles load the extension from the same folder, so a file saved there is seen by all of them.
+// 6.9.13: one click. The Laptop Assistant (1.8.3+, 127.0.0.1 of this laptop, no internet) takes the ads and hands them to the other profiles.
+// Without it the older way is used: all profiles load the extension from the same folder, so a file saved there is seen by all of them.
 const SHARE_INFO = "shared-info.json";
 const SHARE_FILE = "shared-ads.json";
-const SHARE_WRONG = "Choose the folder this extension is installed from (C:\\Marketplace Monitor\\Extension).";
+const SHARE_WRONG = "Not shared: that is not the folder this extension is installed from. Start the Laptop Assistant and press the button again - then no folder is needed.";
+const SHARE_URL = "http://127.0.0.1:3791/ext/share";
+const SHARE_MAX = 60 * 1024 * 1024;
+
+// a question to the Assistant. { code: 0 } = not there
+async function shareAsk(q, body, ms) {
+  try {
+    const r = await fetch(SHARE_URL + q, { method: "POST", headers: { "Content-Type": "application/json" }, body: body || "", cache: "no-store", signal: AbortSignal.timeout(ms || 4000) });
+    return { code: r.status, data: r.ok ? await r.json() : null };
+  } catch (e) {
+    return { code: 0, data: null };
+  }
+}
+// "busy" = other profiles are taking the ads at this moment: asked again a few seconds later
+async function shareAskAgain(q, body, ms) {
+  let r = null;
+  for (let i = 0; i < 6; i++) {
+    r = await shareAsk(q, body, ms);
+    if (r.code !== 503) return r;
+    await new Promise((res) => setTimeout(res, 1500 + Math.random() * 3000));
+  }
+  return r;
+}
+async function shareInfo() {
+  const r = await shareAsk("?a=info");
+  return r.data && r.data.ok ? r.data : null;
+}
+// The ads of this profile are not exchanged under somebody's hands: an ad is being posted, or an ad list is open for editing. They come a minute later.
+async function shareHold() {
+  try {
+    if (typeof mmAdWorkGoingOn === "function" && (await mmAdWorkGoingOn())) return true;
+  } catch (e) {
+    /* tabs not readable */
+  }
+  try {
+    return (await chrome.runtime.sendMessage({ type: "libBusy" })) === true;
+  } catch (e) {
+    return false; // no Library page is open
+  }
+}
+async function pullAssistant(force) {
+  const info = await shareInfo();
+  if (!info) return { ok: false, none: true, gone: true, error: "The Laptop Assistant does not answer." };
+  if (!info.rev) return { ok: false, none: true, error: "Nothing has been shared on this laptop yet." };
+  const s = await chrome.storage.local.get(["libShareRev", "libAutoSync", "installId", "libSyncAt"]);
+  if (s.libAutoSync === false && !force) return { ok: true, off: true };
+  if (info.rev === s.libShareRev) return { ok: true, upToDate: true };
+  if (info.id && info.id === s.installId) {
+    await chrome.storage.local.set({ libShareRev: info.rev }); // its own ads
+    return { ok: true, upToDate: true };
+  }
+  if (!force && (await shareHold())) return { ok: true, later: true };
+  const got = await shareAskAgain("?a=get&rev=" + info.rev, "", 120000);
+  const file = got.data;
+  if (!file) return { ok: false, error: "The ads could not be taken from the Laptop Assistant. It is tried again in a minute." };
+  const r = await libAction({ op: "import", file: file });
+  if (!r.ok) return r;
+  const by = String(file.sharedBy || "").slice(0, 60);
+  await chrome.storage.local.set({ libShareRev: info.rev, libSyncAt: Math.max(s.libSyncAt || 0, Number(file.sharedAt) || 0), libSyncFrom: by, libSyncInfo: { at: Date.now(), by: by, ads: r.batches, which: "laptop" } });
+  return { ok: true, imported: true, ads: r.batches, by: by };
+}
+// The button: one click. Returns { ok, at, ads } or { ok: false, error }
+async function shareToAll() {
+  const ex = await libAction({ op: "export" });
+  if (!ex.file.batches.length && !ex.file.ads.length) return { ok: false, error: "There are no ads in this profile to share." }; // an empty list would only delete the ads of the others
+  if (!(await shareInfo())) {
+    const f = await shareToFolder();
+    return f.ok ? f : Object.assign({}, f, { error: f.error + (f.error === SHARE_WRONG ? "" : " Start the Laptop Assistant and press the button again - then no folder is needed.") });
+  }
+  const who = await chrome.storage.local.get(["profileName", "detectedName", "installId", "libSyncAt"]);
+  const at = Date.now();
+  const body = JSON.stringify(Object.assign(ex.file, { sharedAt: at, sharedBy: who.profileName || who.detectedName || "" }));
+  const bytes = new Blob([body]);
+  if (bytes.size > SHARE_MAX) return { ok: false, error: "Not shared: too many photos at once (" + Math.round(bytes.size / 1048576) + " MB). Delete old ad lists first." };
+  const r = await shareAskAgain("?a=put&i=" + encodeURIComponent(who.installId || "") + "&ads=" + ex.file.batches.length, bytes, 120000);
+  if (!r.data || !r.data.ok) return { ok: false, error: "Not shared: the Laptop Assistant could not take the ads. Please press the button again." };
+  await chrome.storage.local.set({ libShareRev: r.data.rev, libSyncAt: Math.max(who.libSyncAt || 0, at) }); // this profile already has them
+  return { ok: true, at: at, ads: ex.file.batches.length };
+}
 
 async function shareRead(name) {
   try {
@@ -16,8 +95,15 @@ async function shareRead(name) {
 // ----- taking what another profile shared (once a minute, and when asked) -----
 let folderPulling = null;
 function pullFolder(force) {
-  if (!folderPulling) folderPulling = pullFolderNow(force).finally(() => (folderPulling = null));
+  if (!folderPulling) folderPulling = pullBoth(force).finally(() => (folderPulling = null));
   return folderPulling;
+}
+async function pullBoth(force) {
+  const a = await pullAssistant(force);
+  if (a.imported || a.later || (!a.ok && !a.none)) return a;
+  const f = await pullFolderNow(force); // something saved in the folder after that
+  if (f.imported || (!f.ok && !f.none)) return f;
+  return a.none ? f : a;
 }
 async function pullFolderNow(force) {
   const info = await shareRead(SHARE_INFO);
@@ -25,6 +111,7 @@ async function pullFolderNow(force) {
   const s = await chrome.storage.local.get(["libSyncAt", "libAutoSync"]);
   if (s.libAutoSync === false && !force) return { ok: true, off: true };
   if (info.at <= (s.libSyncAt || 0)) return { ok: true, upToDate: true };
+  if (!force && (await shareHold())) return { ok: true, later: true };
   const file = await shareRead(SHARE_FILE);
   if (!file || file.sharedAt !== info.at) return { ok: false, error: "The shared file is not complete yet." };
   const r = await libAction({ op: "import", file: file });

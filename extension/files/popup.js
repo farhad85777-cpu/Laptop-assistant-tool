@@ -271,7 +271,7 @@
         return box.appendChild(e);
       }
       lib.batches.forEach((bt) => {
-        const prices = bt.slots.map((s) => s.price);
+        const prices = batchPrices(bt, lib);
         const lo = Math.min.apply(null, prices);
         const hi = Math.max.apply(null, prices);
         const row = el("div", { class: "rw bk-card" });

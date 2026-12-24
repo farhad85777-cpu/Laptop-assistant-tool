@@ -1,4 +1,4 @@
-// Marketplace Monitor 6.9.12 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+// Marketplace Monitor 6.9.13 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
 importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js", "idno.js");
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -496,7 +496,13 @@ async function rhLibPrice(title) {
   const t = String(title || "").toLowerCase().replace(/\s+/g, " ").trim();
   if (!t) return 0;
   const st = await libLoad();
-  for (const b of st.batches) for (const sl of b.slots || []) if (String(sl.title || "").toLowerCase().trim() === t && sl.price) return Number(sl.price) || 0;
+  const same = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim() === t;
+  const posted = st.posts.find((p) => same(p.title) && p.price > 0 && p.status !== "removed"); // 6.9.13: the price it was really posted with
+  if (posted) return Number(posted.price);
+  for (const b of st.batches) {
+    const i = (b.slots || []).findIndex((sl) => same(sl.title));
+    if (i >= 0 && b.slots[i].price) return batchPrices(b, st)[i];
+  }
   for (const a of st.ads) for (const v of a.versions || []) if (String(v.title || "").toLowerCase().trim() === t && a.price) return Number(a.price) || 0;
   return 0;
 }
