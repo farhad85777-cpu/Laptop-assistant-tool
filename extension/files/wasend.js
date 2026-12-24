@@ -594,6 +594,157 @@
     return chat ? { chat: chat } : fail("nochat");
   }
 
+  // 6.9.9: what the customer wrote since our last answer, oldest first. Only rows that Facebook itself labels "Message sent ... by <his name>: ..." count: a notice of
+  // Facebook ("started this chat", "Rate ...") is never taken for his words. Nothing labelled = nothing said here (the last message comes from the list as before).
+  function saidSince(list, name) {
+    try {
+      const first = squash(clean(name).split(" ")[0]);
+      if (!first) return [];
+      let out = [];
+      unitsOf(list).forEach((row) => {
+        const texts = [row.getAttribute("aria-label") || ""].concat(Array.from(row.querySelectorAll("[aria-label]")).slice(0, 6).map((e) => e.getAttribute("aria-label")), textsOf(row)).filter(Boolean);
+        if (texts.some((t) => /^you sent/i.test(clean(t)) || (parseRow(t) || {}).you) || /^you sent/i.test(clean(row.innerText))) {
+          out = [];
+          return;
+        }
+        for (const t of texts) {
+          const m = /^(?:message\s+)?sent\s+[\s\S]{0,40}?\s+by\s+([^:]{1,60}):\s*([\s\S]*)$/i.exec(clean(t).replace(/^enter\s*,?\s*/i, ""));
+          if (!m || squash(m[1].split(" ")[0]) !== first || !clean(m[2])) continue;
+          out.push(clean(m[2]).slice(0, 600));
+          break;
+        }
+      });
+      return out.slice(-8);
+    } catch (e) {
+      return [];
+    }
+  }
+  window.mmSaid = saidSince; // used by content.js
+
+  // ---------- 6.9.9: the customers' chats are in the Marketplace FOLDER of Messenger: it is opened and its rows are read ----------
+  const mkUnreadRow = (el) => !!el && (/unread|\bnew message/i.test(textOf(el)) || !!el.querySelector('[aria-label="Mark as read" i], [aria-label^="Unread" i]'));
+  // "Sam \u00b7 26 kva generator": a row of a customer
+  const customerRow = (e) => {
+    const m = /^(.+?)\s+[\u00b7\u2022]\s+(.+)$/.exec(clean(String(e.innerText || "").split("\n").map(clean).filter((l) => l && !/^unread message:?$/i.test(l))[0]));
+    return !!m && !ONLYTIME.test(m[2]);
+  };
+  // minutes since the last message of a row (from its little time "3m", "now"); 9999 = older or not written
+  function minutesOf(e) {
+    for (const l of linesOf(e)) {
+      const m = /(?:^|[\u00b7\u2022]\s*)(now|just now|(\d{1,2})\s*(?:m|min|mins))$/i.exec(l);
+      if (m) return m[2] ? Number(m[2]) : 0;
+    }
+    return 9999;
+  }
+  // a narrow window draws the chat list over the whole width: then "the left side" says nothing, and the links of the list are taken as they are
+  const wideRows = () => Array.from(document.querySelectorAll('a[href*="/t/"]')).filter((a) => visible(a) && !inChatPane(a) && !a.closest('[role="banner"]'));
+  const folderCands = () => {
+    const c = marketplaceCands();
+    return c.length ? c : wideRows().filter(isMarketplaceWord);
+  };
+  function rowsNow() {
+    const out = [];
+    let list = listRows();
+    if (!list.length) list = wideRows().filter((a) => !isMarketplaceWord(a));
+    list.forEach((e) => {
+      const t = pressTarget(e);
+      const href = (t && t.getAttribute && t.getAttribute("href")) || "";
+      const r = window.mmChatRow ? window.mmChatRow(e, /\/t\//.test(href) ? new URL(href, location.href).href : "") : null;
+      if (r) out.push(Object.assign(r, { min: minutesOf(e), cust: customerRow(e) }));
+    });
+    return out;
+  }
+  async function readFolder(inside) {
+    const start = Date.now();
+    const trail = [];
+    const heading = () => Array.from(document.querySelectorAll('h1, h2, [role="heading"]')).some((e) => visible(e) && leftSide(e) && /^marketplace$/i.test(clean(e.innerText)));
+    let plain = [];
+    let mkUnread = false;
+    let state = inside ? "open" : "";
+    let tries = 0;
+    let pressedAt = 0;
+    let sig = "";
+    while (!state && Date.now() - start < 26000) {
+      if (/\/(checkpoint|login|recover)/i.test(location.pathname) || document.querySelector('input[name="pass"]')) return { type: "folder", state: "login", rows: [], chats: [] };
+      const cands = folderCands();
+      const rows = rowsNow();
+      if (!tries) {
+        if (rows.length) plain = rows;
+        mkUnread = mkUnread || cands.some(mkUnreadRow);
+        if (rows.some((r) => r.cust) && heading()) state = "open"; // the page came up inside the folder
+        else if (cands.length && Date.now() - start > 1500) {
+          // fall through: press it
+        } else {
+          if (!cands.length && rows.length && Date.now() - start > 7000) state = "none"; // this Messenger has no such folder: all chats are in the one list
+          await sleep(500);
+          continue;
+        }
+      } else if (rowSig() !== sig || (heading() && !cands.length)) state = "open";
+      if (state) break;
+      if (tries && Date.now() - pressedAt < 3500) {
+        await sleep(300);
+        continue;
+      }
+      if (tries >= 3 || !cands.length) break;
+      const target = pressTarget(cands[0]);
+      sig = rowSig();
+      tries++;
+      pressedAt = Date.now();
+      if (tries === 2) press(cands[0]);
+      else if (tries === 3) {
+        try {
+          target.click();
+        } catch (e) {
+          /* fine */
+        }
+      } else press(target);
+      trail.push(tries + ":" + describe(target));
+      await sleep(600);
+    }
+    const all = new Map();
+    const take = () => rowsNow().forEach((r) => all.set((r.url || r.name + "|" + r.item).toLowerCase(), r));
+    if (state === "open") {
+      // the rows arrive a moment later: wait until the list is there and stands still
+      let last = "";
+      let still = 0;
+      for (let i = 0; i < 24 && still < 3; i++) {
+        await sleep(500);
+        const now = rowsNow().map((r) => r.url + r.name + r.text).join("|");
+        still = now && now === last ? still + 1 : 0;
+        last = now;
+      }
+      take();
+      // more than one screen of unread chats: go on down while the bottom rows are still unread
+      for (let i = 0; i < 6; i++) {
+        const r = rowsNow();
+        if (!r.length || !r.slice(-3).some((x) => x.unread) || !scrollList()) break;
+        await sleep(1200);
+        const n = all.size;
+        take();
+        if (all.size === n) break;
+      }
+      if (!all.size && !inside) state = "stuck";
+    }
+    if (!state) state = tries ? "stuck" : plain.length ? "none" : "";
+    const folder = Array.from(all.values());
+    if (inside && !folder.length) state = "stuck";
+    // an own address: the folder row without a press result is opened as a page by the program
+    const href = state === "stuck" && !inside ? folderHref() : "";
+    let un = folder.filter((r) => r.unread);
+    // the folder has nothing marked as unread (Facebook may take the mark away the moment Messenger opens): the customers who wrote in the last minutes are taken
+    if (state === "open" && !un.length) un = folder.filter((r) => !r.you && r.min <= 15);
+    const plainUn = plain.filter((r) => r.unread);
+    const out = (r, mp, src) => ({ name: clean(r.name).slice(0, 80), text: clean(r.text).slice(0, 600), you: !!r.you, item: clean(r.item).slice(0, 90), price: 0, url: r.url || "", grp: mp ? false : !!r.grp, mp: mp ? 1 : 0, src: src });
+    const seen = new Set();
+    const uniq = (l) => l.filter((r) => { const k = (r.url || r.name).toLowerCase(); return !seen.has(k) && seen.add(k); });
+    return {
+      type: "folder", state: state, href: href, mkUnread: mkUnread, trail: trail.join(","), folderRows: folder.length, folderUnread: folder.filter((r) => r.unread).length,
+      anyUnread: folder.some((r) => r.unread) || plainUn.length > 0, fresh: folder.concat(plain).some((r) => r.min <= 30),
+      chats: uniq(un.map((r) => out(r, true, "unread")).concat(plainUn.map((r) => out(r, false, "unread")))).slice(0, 60),
+      rows: folder.concat(plain).map((r) => ({ name: clean(r.name).slice(0, 80), you: !!r.you, url: r.url || "" })).slice(0, 80)
+    };
+  }
+
   // Title and price of the listing on top of this customer's chat. 0 = not sure, so nothing is claimed.
   async function readAd(job, direct) {
     const found = await openChat(job, direct, 25000);
@@ -615,7 +766,8 @@
     const title = (ad && ad.title) || look().title;
     const kva = (t) => (/(\d{1,2}(?:\.\d)?)\s*-?\s*k\s*v\s*a/i.exec(String(t || "")) || [])[1];
     const differs = kva(job.item) && kva(title) && kva(job.item) !== kva(title); // another listing's box
-    return { price: ad && !differs ? ad.price : 0, item: job.item || title };
+    const cNow = findChat(job, direct);
+    return { price: ad && !differs ? ad.price : 0, item: job.item || title, said: cNow ? saidSince(cNow.list, job.name) : [] };
   }
 
   async function send(job, direct, ms) {
@@ -722,7 +874,94 @@
     const rows = l ? l.querySelectorAll('[role="row"]') : [];
     const lastRow = rows.length ? rows[rows.length - 1].innerText || "" : "";
     if (/couldn.t send|message not sent|failed to send/i.test(lastRow)) return { ok: false, reason: "fberror" };
-    return seen ? { ok: true } : { ok: true, unconfirmed: true };
+    if (!seen) return { ok: true, unconfirmed: true };
+    // 6.9.10: standing in the chat is not "sent": Facebook draws it at once and sends it afterwards. Wait for Facebook's own word under it (Sent / Delivered / Seen).
+    let sawSending = false;
+    let quietAt = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < (sawSending ? 60000 : 20000)) {
+      const st = fateOf(list(), job.text);
+      if (st === "failed") return { ok: false, reason: "fberror" };
+      if (st === "sent") return { ok: true, confirmed: "label" };
+      if (st === "sending") {
+        sawSending = true;
+        quietAt = 0;
+      } else if (sawSending) {
+        quietAt = quietAt || Date.now();
+        if (Date.now() - quietAt > 2500) break; // "Sending" has gone and nothing else is written: looked up on a fresh page
+      }
+      await sleep(500);
+    }
+    return { ok: true, state: sawSending && !quietAt ? "sending" : "unknown" };
+  }
+  // does this unit of the chat hold our answer? (a short answer must be the whole message; what is marked as the customer's never counts)
+  const signs = (t) => clean(t).replace(/\s|\ufe0f/g, "");
+  function holdsOurs(unit, text) {
+    const want = squash(text);
+    const labels = [unit.getAttribute("aria-label") || ""].concat(textsOf(unit)).filter(Boolean);
+    const pm = labels.map(parseRow).find(Boolean);
+    if (pm && !pm.you) return false;
+    const each = labels.concat(pm ? [pm.text] : [], labels.map((t) => t.replace(/^you sent:?\s*/i, "")));
+    if (!want) return each.some((t) => signs(t) === signs(text));
+    if (each.some((t) => squash(t) === want)) return true;
+    return want.length >= 12 && squash(unit.textContent).includes(want);
+  }
+  // what Facebook writes under / beside our last message: "failed", "sending", "sent" or "" (nothing readable). Only things in our message or after it count.
+  function fateOf(l, text) {
+    try {
+      if (!l) return "";
+      const units = unitsOf(l);
+      let ours = null;
+      units.forEach((u) => holdsOurs(u, text) && (ours = u));
+      if (!ours) return "";
+      const pane = l.parentElement && l.parentElement !== document.body ? l.parentElement : l;
+      const near = Array.from(pane.querySelectorAll("[aria-label], [title], [alt], span, div, title")).filter((e) => (ours.contains(e) || ours.compareDocumentPosition(e) & 4) && !e.closest('[contenteditable="true"]') && !e.querySelector('[contenteditable="true"]'));
+      const words = [];
+      near.slice(0, 500).forEach((e) => {
+        ["aria-label", "title", "alt"].forEach((a) => e.getAttribute(a) && words.push(clean(e.getAttribute(a))));
+        if (!e.children.length) words.push(clean(e.textContent));
+      });
+      const own = squash(text);
+      const w = words.filter((t) => t && t.length < 60 && !(squash(t) && own.includes(squash(t))));
+      if (w.some((t) => /couldn.t send|message not sent|failed to send|not delivered/i.test(t))) return "failed";
+      if (w.some((t) => /^sending\b/i.test(t))) return "sending";
+      if (w.some((t) => /^(sent|delivered)(\s+(just now|now|\d.*|at\s.*|today.*|yesterday.*))?$/i.test(t) || /^seen(\s+(by|at|\d).*)?$/i.test(t))) return "sent";
+    } catch (e) {
+      /* not readable */
+    }
+    return "";
+  }
+  // a freshly loaded page: does Facebook have our answer in this chat? "there" / "failed" / "missing" (the chat is open and it is not in it) / "" (the chat could not be opened)
+  async function verify(job) {
+    const found = await openChat(job, false, 30000);
+    if (!found.chat) return { state: "", detail: found.reason };
+    const at = () => {
+      const c = findChat(job, false);
+      if (!c) return null;
+      const units = unitsOf(c.list);
+      // only what stands after the customer's words this answer is for (an older answer with the same words does not count)
+      const parts = piecesOf(job);
+      let from = -1;
+      units.forEach((u, i) => {
+        const pm = [u.getAttribute("aria-label") || ""].concat(textsOf(u)).filter(Boolean).map(parseRow).find(Boolean);
+        if ((pm && pm.you) || /^you sent/i.test(clean(textOf(u)))) return;
+        if (parts.some((p) => (p.length >= 6 ? squash(u.textContent).includes(p) : textsOf(u).some((t) => squash(t) === p)))) from = i;
+      });
+      const tail = from >= 0 ? units.slice(from + 1) : units.slice(-6);
+      return { n: units.length, ours: tail.some((u) => holdsOurs(u, job.text)), list: c.list };
+    };
+    let last = -1;
+    let still = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 16000) {
+      const a = at();
+      if (a && a.ours) return { state: fateOf(a.list, job.text) === "failed" ? "failed" : "there" };
+      still = a && a.n && a.n === last ? still + 1 : 0;
+      last = a ? a.n : -1;
+      if (still >= 12) return { state: "missing" }; // the chat stands still for 6 seconds without it
+      await sleep(500);
+    }
+    return { state: last > 0 ? "missing" : "" };
   }
 
   // ---------- 6.9.3: the customer's chat is already open in a tab of the person: the answer goes in there ----------
@@ -904,6 +1143,12 @@
         return true;
       } else if (msg.type === "waRead") {
         readAd(msg.job, msg.direct).then(sendResponse, () => sendResponse({ price: 0, item: "" }));
+        return true;
+      } else if (msg.type === "waVerify") {
+        verify(msg.job).then(sendResponse, () => sendResponse({ state: "" }));
+        return true;
+      } else if (msg.type === "waFolder") {
+        readFolder(!!msg.inside).then(sendResponse, (e) => sendResponse({ type: "folder", state: "", err: String((e && e.message) || e).slice(0, 80), rows: [], chats: [] }));
         return true;
       } else if (msg.type === "waSend") {
         send(msg.job, msg.direct, msg.ms).then(sendResponse, (e) => sendResponse({ ok: false, reason: "type", detail: String((e && e.message) || e) }));

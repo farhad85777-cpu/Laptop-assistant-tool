@@ -114,9 +114,10 @@ async function save() {
 chrome.storage.local.get("skipGroups").then((s) => {
   $("skipGroups").checked = s.skipGroups !== false;
 });
-// 6.6.7: chat names that are never sent to WhatsApp ("Future in Ladies" is there from the start, on every laptop)
+// 6.6.7: chat names that are never sent to WhatsApp. 6.9.10: the groups of the two offices are always on it, on every laptop (also when the list was saved before)
+const OFFICE_GROUPS = ["Future in Ladies", "Future in Office Male"];
 chrome.storage.local.get("ignoreChats").then((s) => {
-  $("ignoreChats").value = (Array.isArray(s.ignoreChats) ? s.ignoreChats : ["Future in Ladies"]).join("\n");
+  $("ignoreChats").value = (Array.isArray(s.ignoreChats) ? s.ignoreChats : []).concat(OFFICE_GROUPS.filter((g) => !(Array.isArray(s.ignoreChats) ? s.ignoreChats : []).some((x) => String(x).trim().toLowerCase() === g.toLowerCase()))).join("\n");
 });
 $("ignoreChats").addEventListener("change", () => {
   const list = $("ignoreChats")

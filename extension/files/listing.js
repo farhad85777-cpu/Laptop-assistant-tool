@@ -424,7 +424,7 @@
     body.appendChild(w);
     const g = el("div", { class: "grid2" });
     const sel = el("select", { "aria-label": "ID number" });
-    for (let i = 1; i <= 25; i++) sel.appendChild(el("option", { value: i }, "ID " + i));
+    for (let i = 1; i <= 50; i++) sel.appendChild(el("option", { value: i }, "ID " + i));
     const b = el("button", { class: "go", style: "margin-top:0" }, "Save");
     b.onclick = async () => {
       await ask({ type: "lib", op: "saveSettings", settings: { idNo: Number(sel.value) } });

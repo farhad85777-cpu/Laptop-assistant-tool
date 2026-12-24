@@ -76,7 +76,7 @@ async function waSkipGroups() {
 // The list is on the status page of the extension (one name per line). Until it was ever saved there the list is just the built-in one below, so every laptop has it
 // after the update. A chat is on the list when its name holds the listed name as whole words ("Future in Ladies", "Future in Ladies Team"), or - when Facebook cut
 // the name short with "..." - when the cut name is the beginning of a listed one. A Marketplace chat ("Customer \u00b7 Item") is NEVER on it: those always go.
-const WA_IGNORE_DEFAULT = ["future in ladies"];
+const WA_IGNORE_DEFAULT = ["future in ladies", "future in office male"]; // 6.9.10: always on the list, whatever was saved
 let waIgnoreList = WA_IGNORE_DEFAULT.slice(); // normalised; read again from the storage every 30 seconds
 let waIgnoreAt = 0;
 const waIgnoreSeen = new Map();
@@ -99,7 +99,7 @@ async function waIgnoreLoad(force) {
   waIgnoreAt = Date.now();
   try {
     const s = await chrome.storage.local.get("ignoreChats");
-    waIgnoreList = Array.isArray(s.ignoreChats) ? waNormList(s.ignoreChats) : waNormList(WA_IGNORE_DEFAULT);
+    waIgnoreList = waNormList(WA_IGNORE_DEFAULT.concat(Array.isArray(s.ignoreChats) ? s.ignoreChats : []));
   } catch (e) {
     /* the last list stays */
   }
@@ -133,7 +133,55 @@ const waFlag = async (key) => {
 const waSkipOn = () => waFlag("waSkipOn");
 const waMpOnly = () => waFlag("waMpOnly");
 const waKey = (c) => String((c && (c.name || c.url)) || "").trim().toLowerCase();
-const waIsMp = (c) => !!(c && ((c.item && String(c.item).trim()) || Number(c.price) > 0 || /\/marketplace\//i.test(String(c.url || ""))));
+const waIsMp = (c) => !!(c && (c.mp === 1 || (c.item && String(c.item).trim()) || Number(c.price) > 0 || /\/marketplace\//i.test(String(c.url || ""))));
+// 6.9.9: a chat is recognised by the conversation's own number on Facebook (it never changes); the name decides only when no number is known.
+const waTid = (u) => {
+  const m = /\/(e2ee\/)?t\/([^/?#]+)/.exec(String(u || ""));
+  return m ? (m[1] ? "e:" : "") + m[2] : "";
+};
+const waSameKind = (a, b) => (a.slice(0, 2) === "e:") === (b.slice(0, 2) === "e:");
+const waFirst = (n) => waAlnum(String(n || "").trim().split(/\s+/)[0]);
+// the key under which this chat is remembered: usually the name; a second customer of the same name gets a key of his own
+function waChatKey(known, c) {
+  const base = String((c && (c.name || c.url)) || "").trim().toLowerCase();
+  const id = waTid(c && c.url);
+  if (!id) return base;
+  // the same number under another name: the same chat only when the first name fits (an address read wrongly must never join two people)
+  const byId = Object.keys(known).find((k) => known[k] && waTid(known[k].u) === id && (!c.name || waFirst(known[k].nm || k) === waFirst(c.name)));
+  if (byId) return byId;
+  const have = known[base] ? waTid(known[base].u) : "";
+  return have && have !== id && waSameKind(have, id) ? base + "|" + id : base;
+}
+// 6.9.9: everything the customer wrote since our last answer (read in his chat): what was not sent to WhatsApp yet is sent too, each message on its own and in his order.
+// x = the message already noted for this chat. Returns the extra messages for the outbox.
+function waFillMissing(known, x, said) {
+  const list = (said || []).map((t) => waStrip(String(t)).slice(0, 600) || String(t)).filter(Boolean);
+  const k = x.chat;
+  const e = known[k];
+  if (!e || !e.rel || !list.length) return [];
+  let at = -1;
+  list.forEach((t, i) => waSameText(t, x.text) && (at = i));
+  if (at < 0) return []; // the message we know is not among them: not sure, nothing is added
+  const have = (e.snt || []).concat(e.msgs || [], e.t ? [e.t] : [], [x.text]);
+  const fresh = (t) => {
+    if (have.some((h) => waSameText(h, t))) return false;
+    have.push(t);
+    return true;
+  };
+  const early = list.slice(0, at).filter(fresh).slice(-6);
+  const late = list.slice(at + 1).filter(fresh);
+  if (!early.length && !late.length) return [];
+  const mk = (t, when) => ({ name: x.name, text: t, item: x.item || "", price: x.price || 0, url: x.url || "", at: when, chat: k, looked: true });
+  const out = early.map((t, i) => mk(t, x.at - (early.length - i))).concat(late.map((t, i) => mk(t, x.at + 1 + i)));
+  const total = (Number(e.cnt) || 1) + out.length;
+  const order = early.map((t, i) => out[i]).concat([x], out.slice(early.length));
+  order.forEach((y, i) => (y.n = total - order.length + 1 + i));
+  known[k] = Object.assign({}, e, {
+    msgs: (e.msgs && e.msgs.length ? e.msgs.slice(0, -1) : []).concat(order.map((y) => y.text.slice(0, 300))).slice(-6),
+    cnt: total, snt: have.map((t) => String(t).slice(0, 300)).slice(-14)
+  }, late.length ? { t: waStrip(late[late.length - 1]) || late[late.length - 1] } : {});
+  return out;
+}
 const waAlnum = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 function waSameText(a, b) {
   try {
@@ -221,7 +269,15 @@ async function waNoGroups(chats, mpKeys) {
 }
 
 // ---------- finding the laptop that is in charge ----------
+// 6.9.10: two offices, each with a program of its own. The program says which office it works for ("office" in its answer; an older one says nothing = ladies).
+// A laptop only ever joins the program of its own office: every way to a program goes through waPing.
+const waMineOffice = async () => mmOffice((await getConfig()).laptopName);
+const waOfficeOf = (j) => (/^\s*male\s*$/i.test(String((j && j.office) || "")) ? "male" : "ladies");
 async function waPing(base, key, ms) {
+  const j = await waPingAny(base, key, ms);
+  return j && waOfficeOf(j) === (await waMineOffice()) ? j : null;
+}
+async function waPingAny(base, key, ms) {
   try {
     const r = await fetch(base + "/wa/ping", { headers: { "X-API-Key": key }, cache: "no-store", signal: AbortSignal.timeout(ms || 1500) });
     if (!r.ok) return null;
@@ -231,11 +287,35 @@ async function waPing(base, key, ms) {
     return null;
   }
 }
+// the remembered address: does the program there (still) work for this office? Asked once when the extension starts and then every 5 minutes (a tiny question inside the office).
+// No answer is not a "no": then the usual way decides (the next request fails and the program is searched again).
+let waMineAt = 0;
+let waMineUrl = "";
+async function waStillMine(base) {
+  const cfg = await getConfig();
+  const mark = base + "|" + mmOffice(cfg.laptopName);
+  if (waMineUrl === mark && Date.now() - waMineAt < 5 * 60000) return true;
+  const j = await waPingAny(base, cfg.apiKey);
+  if (j && waOfficeOf(j) !== mmOffice(cfg.laptopName)) {
+    waDbg({}, "The WhatsApp program at the remembered address belongs to the other office: not used");
+    const seen = await waGet("waSeenHosts", []);
+    const host = base.replace(/^http:\/\//, "").replace(/:\d+$/, "");
+    await chrome.storage.local.set({ waSeenHosts: seen.filter((h) => h !== host) });
+    await chrome.storage.local.remove("waUrl");
+    waMineUrl = "";
+    return false;
+  }
+  if (j) {
+    waMineUrl = mark;
+    waMineAt = Date.now();
+  } else if (waMineUrl !== mark) return mmOffice(cfg.laptopName) === "ladies"; // the male office never trusts an address that was not confirmed
+  return true;
+}
 let waFinding = null;
 let waFindFailAt = 0;
 async function waBase() {
   const known = await waGet("waUrl", "");
-  if (known) return known;
+  if (known && (await waStillMine(known))) return known;
   // the program was not found a moment ago: do not search the network again every 5 seconds
   if (!waFinding && Date.now() - waFindFailAt < 15000) return "";
   if (!waFinding) {
@@ -287,6 +367,9 @@ async function waFind() {
   // look through the office network, at most every 2 minutes
   if (Date.now() - (await waGet("waScanAt", 0)) < 2 * 60000) return "";
   await chrome.storage.local.set({ waScanAt: Date.now() });
+  const male = mmOffice(cfg.laptopName) === "male";
+  // the male office: the network where its program was found before comes first (the laptop there may have got a new address)
+  if (male) seen.forEach((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h) && nets.push(h.replace(/\.\d+$/, "")));
   ["192.168.1", "192.168.0"].forEach((n) => nets.push(n));
   const list = [];
   Array.from(new Set(nets)).forEach((n) => {
@@ -305,7 +388,76 @@ async function waFind() {
       }
     })
   );
+  if (!result && male) waWide(cfg, use).catch(() => {}); // goes on quietly by itself; nothing waits for it
   return result;
+}
+// 6.9.10: the male office may have a router with another network (192.168.100.x ...). When the program is in none of the usual two networks:
+//  1. the usual router addresses of the other common networks are asked once (some 40 tiny questions): the one that answers is this office's network, it is looked through first;
+//  2. if none answers, ONE network per round is looked through, slowly (6 questions at a time), and the next round takes the next one.
+// A round comes every 5 minutes, after a whole turn without success every 30 minutes. The address found is remembered (waUrl, waSeenHosts), then none of this runs any more.
+const WA_WIDE_NETS = [
+  "192.168.100", "192.168.10", "192.168.8", "192.168.2", "192.168.18", "192.168.3", "192.168.4", "192.168.5", "192.168.15", "192.168.16", "192.168.20", "192.168.43",
+  "192.168.50", "192.168.68", "192.168.70", "192.168.88", "192.168.31", "192.168.29", "192.168.30", "192.168.123", "192.168.254", "192.168.11", "192.168.12", "192.168.101",
+  "192.168.110", "192.168.137", "192.168.178", "192.168.200", "10.0.0", "10.0.1", "10.1.1", "10.10.10", "172.16.0", "172.16.1"
+];
+let waWideRun = false;
+let WA_WIDE_JITTER_MS = 20000; // the profiles of one laptop do not all start in the same second
+async function waKnock(url, ms) {
+  const t0 = Date.now();
+  try {
+    await fetch(url, { method: "HEAD", mode: "no-cors", cache: "no-store", credentials: "omit", redirect: "manual", signal: AbortSignal.timeout(ms) });
+    return true;
+  } catch (e) {
+    return Date.now() - t0 < ms - 100 ? "no" : false; // refused at once: something may be there; silence: nothing there
+  }
+}
+async function waWide(cfg, use) {
+  if (waWideRun || Date.now() < (await waGet("waWideAt", 0))) return "";
+  waWideRun = true;
+  let found = "";
+  try {
+    await chrome.storage.local.set({ waWideAt: Date.now() + 5 * 60000 });
+    await waWait(Math.random() * WA_WIDE_JITTER_MS);
+    const look = async (net, par, ms) => {
+      let i = 1;
+      await Promise.all(
+        Array.from({ length: par }, async () => {
+          while (!found && i < 255) {
+            const p = await waPing("http://" + net + "." + i++ + ":" + WA_PORT, cfg.apiKey, ms);
+            if (p && !found) found = (await use(p)) || found;
+          }
+        })
+      );
+      return found;
+    };
+    const res = [];
+    let k = 0;
+    const doors = [].concat(...WA_WIDE_NETS.map((n) => [n + ".1", n + ".254"]));
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        while (k < doors.length) {
+          const d = doors[k++];
+          res.push({ net: d.replace(/\.\d+$/, ""), r: await waKnock("http://" + d + "/", 900) });
+        }
+      })
+    );
+    const yes = Array.from(new Set(res.filter((x) => x.r === true).map((x) => x.net)));
+    const no = Array.from(new Set(res.filter((x) => x.r === "no").map((x) => x.net)));
+    const likely = (yes.length <= 4 ? yes : []).concat(no.length <= 3 ? no : []); // everything "answers" = the VPN answers for all: then it says nothing
+    for (const n of Array.from(new Set(likely))) if (!(await look(n, 12, 1000))) continue; else break;
+    if (!found) {
+      const at = (Number(await waGet("waWideNo", 0)) || 0) % WA_WIDE_NETS.length;
+      await look(WA_WIDE_NETS[at], 6, 900);
+      await chrome.storage.local.set({ waWideNo: at + 1, waWideAt: Date.now() + (at + 1 >= WA_WIDE_NETS.length ? 30 : 5) * 60000 });
+    }
+    if (found) {
+      await chrome.storage.local.set({ waWideNo: 0 });
+      waDbg({}, "The WhatsApp program was found in the network " + found.replace(/^http:\/\//, "").replace(/\.\d+:\d+$/, ".x"));
+    }
+  } finally {
+    waWideRun = false;
+  }
+  return found;
 }
 // One request to the laptop in charge; if it went off or stepped back, find the new one.
 let waNoBaseAt = 0;
@@ -664,7 +816,8 @@ async function waReady() {
 }
 // fill in title and price for waiting messages (once each, remembered)
 async function waLook(items) {
-  for (const x of items) {
+  const extra = [];
+  for (const x of items.slice()) {
     if (x.looked || x.price) continue;
     const r = x.name ? await waTab(() => waReadChat(x), 120000) : null;
     if (r && r.reason === "yield") throw new Error("yield"); // a reply is waiting: reading starts again later
@@ -676,9 +829,17 @@ async function waLook(items) {
       now.forEach((y) => {
         if (y.at === x.at && y.name === x.name && y.text === x.text) Object.assign(y, { price: x.price, item: x.item, looked: true });
       });
-      await chrome.storage.local.set({ waOutbox: now });
+      const known = await waGet("waKnown", {});
+      const more = r && Array.isArray(r.said) && !x.again ? waFillMissing(known, x, r.said) : [];
+      if (more.length) {
+        now.forEach((y) => y.at === x.at && y.name === x.name && y.text === x.text && (y.n = x.n));
+        extra.push(...more);
+        await chrome.storage.local.set({ waKnown: known });
+      }
+      await chrome.storage.local.set({ waOutbox: now.concat(more) });
     });
   }
+  return extra;
 }
 // 6.6.19: the ID number of this Chrome profile (the number chosen in the Ads Library settings, 1 ... 25 on this laptop) goes with every customer
 // message, so the owner sees on WhatsApp which ID it came from. 0 = not chosen yet (then nothing is added). Can be switched off on the status page.
@@ -745,19 +906,21 @@ function waNote(msg) {
     });
     const mine = (msg.rows || []).concat(msg.chats || []).filter((r) => r && r.you && r.name);
     mine.forEach((r) => {
-      const k = String(r.name).toLowerCase();
+      const k = waChatKey(known, r);
       if (known[k] && known[k].t) {
-        known[k] = { t: "", at: now };
-        replied.add(String(r.name));
+        const o = known[k];
+        known[k] = Object.assign({ t: "", at: now }, o.u ? { u: o.u, nm: o.nm || String(r.name), it: o.it || "" } : {}, o.mp ? { mp: 1 } : {}); // the chat stays known: his next message belongs to it
+        replied.add(k === String(r.name).trim().toLowerCase() ? String(r.name) : String(r.name) + "\u0001" + k);
         dirty = true;
       }
     });
+    const fresh = []; // what goes to WhatsApp from this look
     (msg.chats || []).forEach((c) => {
       if (!c || c.you) return;
       const text = waStrip(c.text);
       const name = String(c.name || "").trim();
       if (!text || (!name && !c.url)) return;
-      const k = (name || c.url).toLowerCase();
+      const k = waChatKey(known, c);
       const old = known[k];
       // 6.6.23: the same words (see waSameText) stay "the same" for 12 hours; for a chat the owner skipped in WhatsApp, for 48 hours (or until the customer writes something else)
       const same = !!old && waSameText(old.t, text) && (now - old.at < 12 * 3600e3 || (!!old.sk && now - old.sk < 48 * 3600e3));
@@ -773,7 +936,7 @@ function waNote(msg) {
       const cnt = relay ? (open ? (Number(old.cnt) || 1) + 1 : 1) : 0;
       if (relay) {
         for (let i = outbox.length - 1; i >= 0; i--) if (outbox[i] && outbox[i].again && outbox[i].chat === k) outbox.splice(i, 1);
-        outbox.push({ name: name, text: text, item: c.item || "", price: c.price || 0, url: c.url || "", at: now, chat: k, n: cnt });
+        fresh.push({ name: name, text: text, item: c.item || "", price: c.price || 0, url: c.url || (old && old.u) || "", at: now, chat: k, n: cnt });
         dirty = true;
       }
       if (same && c.url && !old.u && old.it && old.it === c.item) {
@@ -781,15 +944,20 @@ function waNote(msg) {
         dirty = true;
       }
       if (!same) {
-        known[k] = { t: text, at: now, rel: relay ? 1 : 0, nm: name, u: c.url || "", it: c.item || "", mp: waIsMp(c) ? 1 : 0 };
+        const snt = old ? (old.snt || []).concat(old.msgs || [], old.t && !old.snt ? [old.t] : []) : [];
+        known[k] = { t: text, at: now, rel: relay ? 1 : 0, nm: name, u: c.url || (old && old.u) || "", it: c.item || (old && old.it) || "", mp: waIsMp(c) || (old && old.mp === 1) ? 1 : 0 };
         if (relay) Object.assign(known[k], { msgs: msgs, cnt: cnt });
+        if (snt.length || relay) known[k].snt = Array.from(new Set(snt.concat(relay ? [text.slice(0, 300)] : []))).slice(-14);
         dirty = true;
+        const x = relay ? fresh[fresh.length - 1] : null;
+        if (x && Array.isArray(c.said)) fresh.push(...waFillMissing(known, x, c.said)); // the chat is open on the page: all he wrote is there
       }
     });
+    fresh.sort((a, b) => a.at - b.at).forEach((x) => outbox.push(x));
     // Not answered yet (the customer's message is still the last one in that chat): the owner gets it again
     // every 5 minutes, every 30 minutes after the first hour. Whether Facebook shows it as read does not matter.
     if (!msg.ownTab) {
-      const live = new Set((msg.rows || []).concat(msg.chats || []).filter((r) => r && !r.you && r.name).map((r) => String(r.name).toLowerCase()));
+      const live = new Set((msg.rows || []).concat(msg.chats || []).filter((r) => r && !r.you && r.name).map((r) => waChatKey(known, r)));
       Object.keys(known).forEach((k) => {
         const e = known[k];
         if (!e || !e.rel || !e.t || now - e.at > 12 * 3600e3 || !live.has(k)) return;
@@ -804,8 +972,8 @@ function waNote(msg) {
     }
     if (!dirty) return;
     const keys = Object.keys(known).sort((a, b) => known[a].at - known[b].at);
-    keys.slice(0, Math.max(0, keys.length - 150)).forEach((k) => delete known[k]);
-    await chrome.storage.local.set({ waKnown: known, waOutbox: outbox.filter((x) => now - x.at < 6 * 3600e3).slice(-40), waReplied: Array.from(replied).slice(-40) });
+    keys.slice(0, Math.max(0, keys.length - 400)).forEach((k) => delete known[k]);
+    await chrome.storage.local.set({ waKnown: known, waOutbox: outbox.filter((x) => now - x.at < WA_KEEP_MS).slice(-300), waReplied: Array.from(replied).slice(-100) });
   }).then(waFlush);
 }
 // 6.6.23: "Skip" in the WhatsApp program. The program sends back, in the answer to /wa/jobs (and /wa/msg), a list "skips": [{ chat, name, at }]
@@ -872,6 +1040,8 @@ async function waApplySkips(list) {
   return n;
 }
 const WA_REM_STALE_MS = 10 * 60 * 1000;
+const WA_KEEP_MS = 48 * 3600e3; // 6.9.9: a customer's message waits this long for the WhatsApp program (all its laptops may be off overnight); it was 6 hours
+const WA_PART = 3; // 6.9.9: the customers go to WhatsApp a few at a time: the first ones do not wait until the price of the last one has been read
 let waFlushing = null;
 let waFlushAt = 0;
 function waFlush() {
@@ -923,18 +1093,27 @@ async function waFlushNow() {
     });
     items = items.filter((x) => !(x && x.again && Date.now() - x.at > WA_REM_STALE_MS));
   }
+  const waiting = items;
+  for (let round = 0; round < 120; round++) {
+  waFlushAt = Date.now(); // still going on
+  if (round) items = (await waGet("waOutbox", [])).filter((x) => x && !waIsIgnored(x.name));
+  items = items.slice().sort((a, b) => a.at - b.at).slice(0, WA_PART);
   const replied = await waGet("waReplied", []);
-  if (items.length || replied.length) {
+  const alerts = await waGet("waAlerts", []);
+  if (!(items.length || replied.length || alerts.length)) return;
+  {
     if (items.length) {
       if (!(await waReady())) return; // keep them: nothing is opened while they cannot be delivered
-      await waLook(items);
+      const more = await waLook(items);
+      items = items.concat(more || []).sort((a, b) => a.at - b.at);
     }
     await waTold(items);
     const id = await identity();
     const idNo = await waIdNo();
     // 6.6.23: "id" never changes for one message / reminder: the program can recognise one it already has (a retry after the internet came back)
     const out = items.map((x) => Object.assign({}, x, { id: String(x.chat || x.name || "").toLowerCase() + "|" + x.at + "|" + (x.again ? "r" : "m"), item: waIdTag(idNo) + waLine(x), idNo: idNo }));
-    const r = await waCall("/wa/msg", { installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: idNo, items: out, replied: replied });
+    const r = await waCall("/wa/msg", { installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: idNo, items: out, replied: Array.from(new Set(replied.map((n) => String(n).split("\u0001")[0]))), repliedChats: replied.map((n) => ({ name: String(n).split("\u0001")[0], chat: String(n).split("\u0001")[1] || String(n).trim().toLowerCase() })), alerts: alerts });
+    if (!r || !r.ok) return; // everything is kept for the next try
     if (r && r.ok && Array.isArray(r.skips) && r.skips.length) await waApplySkips(r.skips).catch(() => {});
     if (r && r.ok) {
       if (items.length) waDbg({ msgAt: Date.now() }, "Reported " + items.length + " customer message" + (items.length === 1 ? "" : "s") + " to the program");
@@ -943,10 +1122,12 @@ async function waFlushNow() {
         const names = await waGet("waReplied", []);
         await chrome.storage.local.set({
           waOutbox: now.filter((x) => !items.some((y) => y.at === x.at && y.name === x.name && y.text === x.text)),
-          waReplied: names.filter((n) => replied.indexOf(n) === -1)
+          waReplied: names.filter((n) => replied.indexOf(n) === -1),
+          waAlerts: (await waGet("waAlerts", [])).filter((a) => !alerts.some((b) => b.id === a.id))
         });
       });
     }
+  }
   }
 }
 
@@ -961,6 +1142,7 @@ async function waSweepRead() {
     if (active && !(await waAway())) break; // somebody may be working (here or in another ID): nothing is put in front of them (looked at again at the next sweep)
     const before = active ? (await chrome.tabs.query({ active: true, windowId: windowId }))[0] : null;
     let tab = null;
+    let empty = 0;
     try {
       await waOwnClean(0);
       tab = await chrome.tabs.create({ url: "https://www.facebook.com/messages/t/", active: active, windowId: windowId });
@@ -974,6 +1156,32 @@ async function waSweepRead() {
         const t = await waWithin(5000, chrome.tabs.get(tab.id), null);
         if (!t) break;
         if (t.status !== "complete") continue;
+        // 6.9.9: the customers are in the Marketplace folder: the page opens it and reads it
+        let f = await waReadWithin(50000, chrome.tabs.sendMessage(tab.id, { type: "waFolder" }), since).catch(() => null);
+        if (waYieldAt > since) return { reason: "yield" };
+        if (f && f.type === "folder") {
+          if (f.state === "stuck" && f.href) {
+            // the row does not react to a press: the folder's own address is opened in the same tab
+            const first = f;
+            await chrome.tabs.update(tab.id, { url: f.href });
+            await waWait(4000);
+            for (let n = 0; n < 8; n++) {
+              const u = await waWithin(5000, chrome.tabs.get(tab.id), null);
+              if (!u || u.status === "complete") break;
+              await waWait(1500);
+            }
+            f = await waReadWithin(30000, chrome.tabs.sendMessage(tab.id, { type: "waFolder", inside: true }), since).catch(() => null);
+            if (waYieldAt > since) return { reason: "yield" };
+            f = f && f.state === "open" ? Object.assign(f, { chats: f.chats.concat(first.chats), rows: f.rows.concat(first.rows), mkUnread: first.mkUnread, anyUnread: f.anyUnread || first.anyUnread }) : first;
+          }
+          if (f.state === "login") return { reason: "login" };
+          if (f.rows.length || f.state === "stuck") {
+            out = f;
+            break;
+          }
+          if (++empty >= 2) break; // the page shows nothing at all: not again and again
+          continue;
+        }
         const info = await waWithin(8000, chrome.tabs.sendMessage(tab.id, { type: "collect" }), null);
         if (info && ((info.rows && info.rows.length) || (info.chats && info.chats.length))) out = info;
       }
@@ -1101,6 +1309,44 @@ async function waDueSet(at) {
     /* only a memory */
   }
 }
+// 6.9.9: Facebook takes the red number away as soon as Messenger is opened, so a look that did not find the message must not be the last one.
+// Unclear = the page said that a message is there (the Messenger icon, or the Marketplace row marked unread) and no unread and no recent chat was found, or the folder did not open.
+// Looked at again after a minute, three looks in all; then the owner is told on WhatsApp to look himself (at most once an hour for one ID).
+async function waUnclear(r, badge) {
+  try {
+    const s = await chrome.storage.local.get(["waAgain", "waAlertAt"]);
+    const a = s.waAgain && Date.now() - s.waAgain.t0 < 15 * 60000 ? s.waAgain : null;
+    const msg = Math.max(Number(badge) || 0, a ? a.b : 0);
+    const unclear = (r.state === "stuck" && (msg > 0 || r.mkUnread)) || (r.state === "open" && (r.mkUnread || (a && a.mk)) && !r.folderUnread && !r.fresh) || (msg > 0 && !r.anyUnread && !r.fresh);
+    if (!unclear) {
+      if (s.waAgain) await chrome.storage.local.remove("waAgain");
+      return false;
+    }
+    const n = (a ? a.n : 0) + 1;
+    if (n < 3) {
+      await chrome.storage.local.set({ waAgain: { n: n, b: msg, mk: !!(r.mkUnread || (a && a.mk)), t0: a ? a.t0 : Date.now(), at: Date.now() + 55000 } });
+      waDbg({}, "The new message was not found yet: looked at again in a minute (" + n + " of 3)");
+      return true;
+    }
+    await chrome.storage.local.remove("waAgain");
+    if (Date.now() - (Number(s.waAlertAt) || 0) > 3600e3) {
+      await waLocked(async () => chrome.storage.local.set({ waAlertAt: Date.now(), waAlerts: (await waGet("waAlerts", [])).concat([{ id: "u" + Date.now(), kind: "unread" }]).slice(-5) }));
+      waFlush().catch(() => {});
+    }
+    waDbg({}, "The new message was not found in 3 looks: the owner is told");
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+async function waAgainDue() {
+  try {
+    const a = (await chrome.storage.local.get("waAgain")).waAgain;
+    return !!a && Date.now() >= a.at && Date.now() - a.t0 < 15 * 60000;
+  } catch (e) {
+    return false;
+  }
+}
 let waSweepAt = 0;
 let waSweepDue = 0;
 let waSweepRun = false;
@@ -1142,7 +1388,7 @@ async function waSweep(force) {
     if (!(await waReady())) return; // nobody to give it to
     waDbg({}, "A new number on Facebook, but this page shows no chat list: looking into Messenger" + waBarNote);
     waBarNote = "";
-    const r = await waTab(() => waSweepRead(), 120000);
+    const r = await waTab(() => waSweepRead(), 200000);
     if (r && r.reason === "yield") {
       waSweepAt = Date.now() - WA_SWEEP_GAP_MS + 20000; // a reply goes first; look again a little later
       setTimeout(() => waSweep(true).catch(() => {}), 20000);
@@ -1154,15 +1400,18 @@ async function waSweep(force) {
       return;
     }
     await waFailReset();
-    await waLookedNote(topBefore, Date.now() - waBarMsgSeen.at < 5 * 60000 ? waBarMsgSeen.msg : null); // Messenger has been looked at for this number: it is not opened again for the same number
+    const badge = Date.now() - waBarMsgSeen.at < 5 * 60000 ? waBarMsgSeen.msg : null;
+    const again = r.type === "folder" ? await waUnclear(r, badge) : false; // 6.9.9: a message is there but was not found: this look does not count
+    if (!again) await waLookedNote(topBefore, badge); // Messenger has been looked at for this number: it is not opened again for the same number
     // every unread chat goes to the owner (the ones he already has are only repeated as a reminder, see waNote)
     const unread = (await waNoGroups(r.chats, await waMpKeys())).filter((c) => c && !c.you && c.src === "unread");
+    if (r.type === "folder") waDbg({}, "Marketplace folder: " + (r.state || "?") + ", " + (r.folderRows || 0) + " chats, " + (r.folderUnread || 0) + " unread" + (r.trail ? " (" + r.trail + ")" : ""));
     waDbg({}, unread.length ? "Messenger had " + unread.length + " unread customer chat" + (unread.length === 1 ? "" : "s") : "Messenger: nothing unread");
     await waNote({ type: "count", count: unread.length, chats: unread, rows: r.rows || [], fbState: "" });
     // chats still waiting for an answer (or unread): look again in 5 minutes, else in 20
     // 6.6.23: 5 minutes only while a customer's message waits for its answer (its reminder); a chat that stays "unread" on Facebook but is skipped, answered, a group or not a
     // Marketplace chat does not keep Messenger being opened. Else the next look WITHOUT a new number comes in 3 hours (a new number brings a look at once).
-    await waDueSet(Date.now() + ((await waPending()) ? 300000 : 10800000));
+    await waDueSet(Date.now() + (again ? 60000 : (await waPending()) ? 300000 : 10800000));
   } catch (e) {
     waDbg({}, "Looking into Messenger failed: " + String((e && e.message) || e).slice(0, 80));
     await waFailed();
@@ -1309,12 +1558,13 @@ async function waAsk(tabId, msg) {
       if (ready) {
         let res = null;
         try {
-          res = reading ? await waReadWithin(30000, chrome.tabs.sendMessage(tabId, msg), Date.now()) : await waWithin(150000, chrome.tabs.sendMessage(tabId, msg), null);
+          res = reading ? await waReadWithin(30000, chrome.tabs.sendMessage(tabId, msg), Date.now()) : await waWithin(msg.type === "waVerify" ? 60000 : 200000, chrome.tabs.sendMessage(tabId, msg), null);
           if (reading && !res && waYieldAt > since) return { ok: false, reason: "yield" };
         } catch (e) {
           /* the page went away */
         }
         if (res) return res;
+        if (msg.type === "waVerify") return { state: "" };
         // if Enter was already pressed it may have gone (never try again); otherwise nothing was sent
         return msg.job && waPressed.has(msg.job.id) ? { ok: true, unconfirmed: true } : { ok: false, reason: "tab" };
       }
@@ -1363,6 +1613,67 @@ async function waBgSendNote(kind) {
     /* a counter only */
   }
 }
+// 6.9.10: Facebook shows a message in the chat the moment Enter is pressed, also when it has not left the laptop yet (slow internet). When the page did not say "Sent" by itself,
+// the page is loaded anew: only a message that Facebook really has is there again. Twice not there = it never went: it is written once more (only in our own tab), and proven again.
+// Cannot be seen at all (the chat does not open) = "not sure": the owner is asked to look, and nothing is sent twice.
+async function waProve(job, tabId, out, mayResend) {
+  const t0 = Date.now();
+  let missing = 0;
+  for (let i = 0; i < 2; i++) {
+    try {
+      await chrome.tabs.reload(tabId);
+    } catch (e) {
+      break;
+    }
+    await waWait(1500);
+    const v = await waAsk(tabId, { type: "waVerify", job: job });
+    if (v && v.state === "there") return Object.assign({}, out, { ok: true, unconfirmed: undefined, confirmed: "reload" });
+    if (v && v.state === "failed") return { ok: false, reason: "fberror" };
+    if (!v || v.state !== "missing") break;
+    missing++;
+    if (i === 0) await waWait(6000);
+  }
+  if (missing < 2) return { ok: true, unconfirmed: true };
+  if (!mayResend || Date.now() - t0 > 150000) return { ok: false, reason: "nosend", detail: "it was typed, but Facebook does not have it" };
+  waDbg({}, "Reply #" + (job.code || "?") + " did not reach Facebook (slow internet?): written once more");
+  const r = await waAsk(tabId, { type: "waSend", job: job, direct: false, ms: 30000 });
+  // the page now shows an answer of ours after his words: when it is this very one, it had arrived after all (nothing was written again)
+  const bare = (t) => String(t || "").replace(/^\s*you sent:?\s*/i, "").replace(/\s|\ufe0f/g, "").toLowerCase();
+  if (r.reason === "already" && bare(r.last) && (bare(job.text) === bare(r.last) || (String(r.last).length >= 180 && bare(job.text).startsWith(bare(r.last))))) return { ok: true, confirmed: "reload" };
+  if (!r.ok) return r.reason === "already" ? r : { ok: false, reason: "nosend", detail: "it did not go, and the second try ended with " + (r.reason || "?") };
+  if (r.confirmed) {
+    await waWait(3000);
+    return r;
+  }
+  return waProve(job, tabId, r, false);
+}
+// the answer was typed in a tab of the person: that tab is never loaded anew. A tab of our own looks whether Facebook has the message; it is never written a second time here
+async function waProveOpen(job, out) {
+  let tab = null;
+  try {
+    await waOwnClean(0);
+    const fb = await chrome.tabs.query({ url: FB_URLS });
+    tab = await chrome.tabs.create(Object.assign({ url: job.url || "https://www.facebook.com/messages/t/", active: false }, fb.length ? { windowId: fb[0].windowId } : {}));
+    waBusy.add(tab.id);
+    await waOwnAdd(tab);
+    await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+    for (let i = 0; i < 2; i++) {
+      const v = await waAsk(tab.id, { type: "waVerify", job: job });
+      if (v && v.state === "there") return Object.assign({}, out, { ok: true, unconfirmed: undefined, confirmed: "reload" });
+      if (!v || v.state !== "missing") break;
+      if (i === 0) {
+        await waWait(20000);
+        await chrome.tabs.reload(tab.id);
+        await waWait(1500);
+      }
+    }
+  } catch (e) {
+    /* not sure */
+  } finally {
+    if (tab) await waCloseTab(tab, null);
+  }
+  return { ok: true, unconfirmed: true };
+}
 // one try on one address, in a tab that is closed again in every case
 async function waSendTab(job, url, active, windowId, before, ms) {
   await waOwnClean(0);
@@ -1373,7 +1684,8 @@ async function waSendTab(job, url, active, windowId, before, ms) {
   try {
     await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
     out = await waAsk(tab.id, { type: "waSend", job: job, direct: url === job.url, ms: ms });
-    if (out.ok) await waWait(3000); // let Facebook finish sending before the tab goes
+    if (out.ok && !out.confirmed) out = await waProve(job, tab.id, out, true); // 6.9.10: "sent" only when Facebook really has it
+    else if (out.ok) await waWait(3000); // let Facebook finish before the tab goes
   } finally {
     await waCloseTab(tab, before);
   }
@@ -1401,13 +1713,13 @@ async function waSendInOpenChat(job) {
   waShared.add(id);
   let out = null;
   try {
-    out = await waWithin(90000, chrome.tabs.sendMessage(id, { type: "waSendOpen", job: Object.assign({}, job, { pressId: job.id + "@open" }) }), null).catch(() => null);
+    out = await waWithin(150000, chrome.tabs.sendMessage(id, { type: "waSendOpen", job: Object.assign({}, job, { pressId: job.id + "@open" }) }), null).catch(() => null);
   } finally {
     waBusy.delete(id);
     waShared.delete(id);
   }
-  if (out && out.ok) return Object.assign({}, out, { how: "open" });
-  if (waPressed.has(job.id + "@open")) return out || { ok: true, unconfirmed: true, how: "open" };
+  if (out && out.ok) return Object.assign({}, out.confirmed ? out : await waProveOpen(job, out), { how: "open" });
+  if (waPressed.has(job.id + "@open")) return out || Object.assign({}, await waProveOpen(job, { ok: true }), { how: "open" });
   if (out && out.reason === "already") return out;
   if (!out) {
     waWithdrawn.add(job.id + "@open"); // no answer: from now on that page cannot send it any more

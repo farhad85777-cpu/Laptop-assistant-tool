@@ -41,6 +41,14 @@ async function defaultLocations() {
   }
 }
 
+// 6.9.10: two offices. A laptop called "Male Laptop 07" belongs to the male office, every other one ("Laptop 07") to the ladies office.
+const mmOffice = (name) => (/^\s*male(?![a-z])/i.test(String(name || "")) ? "male" : "ladies");
+// the laptop's number for everything that spreads places and times: the male office counts from 51 (Male Laptop 01 = 51), so no two laptops of the two offices share one.
+// Only a number for the order: the name, and the number on the screen, stay as they are.
+function mmLapNo(name) {
+  const n = Number((/\d+/.exec(String(name || "")) || [])[0]) || 0;
+  return n > 0 && mmOffice(name) === "male" ? n + 50 : n;
+}
 async function libLoad() {
   const s = await chrome.storage.local.get([LIB_KEY]);
   let st = s[LIB_KEY];
@@ -51,9 +59,14 @@ async function libLoad() {
   ["ads", "batches", "locations", "posts", "renews"].forEach((k) => {
     if (!Array.isArray(st[k])) st[k] = [];
   });
-  st.settings = Object.assign({ idNo: 0, idTotal: 25, perDay: 6, breakMin: 30, dupDays: 14 }, st.settings || {});
+  st.settings = Object.assign({ idNo: 0, idTotal: 50, perDay: 6, breakMin: 30, dupDays: 14 }, st.settings || {});
+  if (!st.settings.tot50) {
+    // 6.9.9: a laptop now holds 50 IDs (it was 25). Done once: a number chosen in Settings afterwards stays
+    if (st.settings.idTotal === 25) st.settings.idTotal = 50;
+    st.settings.tot50 = 1;
+  }
   const who = await chrome.storage.local.get("laptopName");
-  st.lap = Number((/\d+/.exec(who.laptopName || (typeof DEFAULT_CONFIG !== "undefined" ? DEFAULT_CONFIG.laptopName : "")) || [])[0]) || 1;
+  st.lap = mmLapNo(who.laptopName || (typeof DEFAULT_CONFIG !== "undefined" ? DEFAULT_CONFIG.laptopName : "")) || 1;
   if (!st.settings.seed) {
     st.settings.seed = 1 + Math.floor(Math.random() * 1e6); // where this profile starts until its ID number is set
     await chrome.storage.local.set({ [LIB_KEY]: st });
@@ -177,8 +190,10 @@ function myLocations(st) {
   const L = shuffled(st.locations, 7919 * (st.lap || 1));
   if (!L.length) return [];
   const n = st.settings.idNo;
-  const total = st.settings.idTotal || 25;
-  const at = n ? Math.floor(((n - 1) * L.length) / total) % L.length : (st.settings.seed || 0) % L.length;
+  const total = st.settings.idTotal || 50;
+  // 6.9.9: with 50 IDs the places of ID 1 - 25 stay where they were, 26 - 50 start half way between them
+  const p = total === 50 && n ? (n <= 25 ? (n - 1) * 2 : (n - 26) * 2 + 1) : n - 1;
+  const at = n ? Math.floor((p * L.length) / total) % L.length : (st.settings.seed || 0) % L.length;
   return L.slice(at).concat(L.slice(0, at));
 }
 function nextLocations(st, count) {
@@ -510,6 +525,7 @@ async function libAction(a, cfg) {
       if (Array.isArray(f.locations) && f.locations.length) st.locations = f.locations.map((l) => libClean(l, 120)).filter(Boolean);
       if (typeof f.template === "string") st.template = libText(f.template);
       if (f.settings) {
+        if (f.settings.idTotal === 25 && !f.settings.tot50) f.settings.idTotal = 50; // a file of an older version
         ["idTotal", "perDay", "breakMin", "dupDays"].forEach((k) => {
           if (f.settings[k] !== undefined) st.settings[k] = libInt(f.settings[k], k === "breakMin" || k === "dupDays" ? 0 : 1, k === "breakMin" ? 600 : 100, st.settings[k]);
         });

@@ -167,7 +167,7 @@
         const dot = name.indexOf(" · "); // "Customer · Item" titles
         const ad = adNear(box);
         const url = box.closest('[role="main"]') && /\/t\/[^/]+/.test(location.pathname) ? location.origin + location.pathname : threadNear(box);
-        out.push({ name: dot > 0 ? name.slice(0, dot) : name, text: pm.you ? "You: " + pm.text : pm.text, you: pm.you, item: (dot > 0 ? name.slice(dot + 3) : "") || ad.title, price: ad.price, url: url, grp: dot < 0 && !ad.title && memberList(name), src: "open" });
+        out.push({ name: dot > 0 ? name.slice(0, dot) : name, text: pm.you ? "You: " + pm.text : pm.text, you: pm.you, item: (dot > 0 ? name.slice(dot + 3) : "") || ad.title, price: ad.price, url: url, grp: dot < 0 && !ad.title && memberList(name), src: "open", said: window.mmSaid ? window.mmSaid(box, dot > 0 ? name.slice(0, dot) : name) : undefined });
       }
     });
     return out;
@@ -221,15 +221,19 @@
 
   // The Messenger chat list (messages page or the dropdown): one link per conversation.
   // Marketplace rows are often shown as "Customer · Item name".
-  function fromChatList() {
-    const rows = [];
-    document.querySelectorAll('a[href*="/t/"]').forEach((a) => {
+  // 6.9.9: the row "Marketplace" is the folder with the customers, not a customer
+  const folderWord = (l) => /^marketplace$/i.test(clean(String(l || "").split(/\s*[\u00b7\u2022]\s*/)[0]));
+  const rowUnread = (a, lines) => /unread message/i.test(lines.join(" ")) || !!(a.querySelector && a.querySelector('[aria-label="Mark as read" i], [aria-label^="Unread" i]'));
+  // one row of a chat list -> what it says (null = not a chat). Also used by wasend.js for the rows of the Marketplace folder
+  function chatRow(a, href) {
       const lines = String(a.innerText || "")
         .split("\n")
         .map(clean)
         .filter(Boolean);
-      if (lines.length < 2) return;
-      const unread = /unread message/i.test(lines.join(" "));
+      if (lines.length < 2 || folderWord(lines[0])) return null;
+      const unread = rowUnread(a, lines);
+      if (/^unread message:?$/i.test(lines[0])) lines.shift();
+      if (lines.length < 2) return null;
       const pm = parseMessage(lines.slice(1).join(" ").replace(/unread message:?/gi, ""));
       const text = pm.you ? "You: " + pm.text : pm.text;
       let name = lines[0];
@@ -239,9 +243,26 @@
         item = name.slice(dot + 3).slice(0, 90);
         name = name.slice(0, dot);
       }
-      rows.push({ unread: unread, name: name, text: text.slice(0, 600), you: pm.you, item: item, url: threadUrl(a.href), grp: groupRow(a, lines[0], pm) });
+      return { unread: unread, name: name, text: text.slice(0, 600), you: pm.you, item: item, url: href ? threadUrl(href) : "", grp: groupRow(a, lines[0], pm) };
+  }
+  window.mmChatRow = chatRow;
+  function fromChatList() {
+    const rows = [];
+    document.querySelectorAll('a[href*="/t/"]').forEach((a) => {
+      const r = chatRow(a, a.href);
+      if (r) rows.push(r);
     });
     return rows;
+  }
+  // 6.9.9: this page shows the ordinary chat list with the Marketplace folder still closed: the customers in it cannot be seen here
+  function folderShut() {
+    try {
+      const f = Array.from(document.querySelectorAll('a[href*="/t/"]')).find((a) => folderWord(String(a.innerText || "").split("\n").map(clean).filter(Boolean)[0]));
+      if (!f || fromChatList().some((r) => r.item)) return null;
+      return { unread: rowUnread(f, [String(f.innerText || "")]) || /\bnew message/i.test(f.innerText || "") };
+    } catch (e) {
+      return null;
+    }
   }
 
   function collectChats() {
@@ -256,7 +277,7 @@
         else if (rows.length) chats = [rows[0]];
         else chats = [];
       }
-      return chats.slice(0, 8).map((c) => ({ name: clean(c.name).slice(0, 80), text: clean(c.text).slice(0, 600), you: !!c.you, item: clean(c.item).slice(0, 90), price: c.price || 0, url: c.url || "", grp: !!c.grp, src: c.src || (c.unread ? "unread" : "row") }));
+      return chats.slice(0, 40).map((c) => ({ said: c.said || undefined, name: clean(c.name).slice(0, 80), text: clean(c.text).slice(0, 600), you: !!c.you, item: clean(c.item).slice(0, 90), price: c.price || 0, url: c.url || "", grp: !!c.grp, src: c.src || (c.unread ? "unread" : "row") }));
     } catch (e) {
       return [];
     }
@@ -293,10 +314,11 @@
         let name = lines[0];
         const dot = name.indexOf(" \u00b7 ");
         if (dot > 0) name = name.slice(0, dot);
-        out.push({ name: name.slice(0, 80), you: parseMessage(lines.slice(1).join(" ")).you });
+        if (folderWord(name)) return;
+        out.push({ name: name.slice(0, 80), you: parseMessage(lines.slice(1).join(" ")).you, url: threadUrl(a.href) });
       });
-      fromOpenChats().forEach((c) => c.name && out.push({ name: c.name.slice(0, 80), you: !!c.you }));
-      return out.slice(0, 30);
+      fromOpenChats().forEach((c) => c.name && out.push({ name: c.name.slice(0, 80), you: !!c.you, url: c.url || "" }));
+      return out.slice(0, 60);
     } catch (e) {
       return [];
     }
@@ -366,7 +388,7 @@
       if (!account || !account.name) account = detectAccount() || account;
       const count = readCount();
       // chats are read even when the blinking title shows no number at this moment
-      const out = { count: count, chats: collectChats(), rows: repliedRows(), fbState: detectState(), list: document.querySelectorAll('a[href*="/t/"]').length, bar: readBar() };
+      const out = { count: count, chats: collectChats(), rows: repliedRows(), fbState: detectState(), list: document.querySelectorAll('a[href*="/t/"]').length, bar: readBar(), mk: folderShut() };
       if (account && account.name) {
         out.accountName = account.name;
         out.accountId = account.id;

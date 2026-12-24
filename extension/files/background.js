@@ -1,4 +1,4 @@
-// Marketplace Monitor 6.9.8 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+// Marketplace Monitor 6.9.10 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
 importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js");
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -389,7 +389,15 @@ async function beat() {
         risen = !sc.quiet && typeof sc.msg === "number" && sc.msg > 0 && sc.msg > (await waLookedGet()).msg;
         if (worth && sc.silent && (await waJustUpdated())) worth = false;
       }
-      if ((worth || (await waPending())) && !tabs.some((t) => /\/messages|messenger\.com|marketplace\/inbox/.test(t.url || ""))) {
+      // 6.9.9: a Messenger tab whose Marketplace folder is shut shows no customer: it does not stand in the way of a look
+      const list = tabs.filter((t) => /\/messages|messenger\.com|marketplace\/inbox/.test(t.url || ""));
+      let shut = false;
+      if (list.length && worth) {
+        const inf = await Promise.all(list.map((t) => waWithin(WA_BAR_SCAN_MS, Promise.resolve(chrome.tabs.sendMessage(t.id, { type: "collect" })).catch(() => null), null)));
+        shut = inf.every((x) => x && x.mk);
+      }
+      if (await waAgainDue()) waSweep(false).catch(() => {});
+      else if ((worth || (await waPending())) && (!list.length || shut)) {
         // 6.6.30: a new message (the icon number went up) does not wait for the next look in 3 hours, but only when the last look worked (it set the next look hours away,
         // a look that failed: an hour at most, see waFailed): a look that keeps failing cannot repeat every minute
         let force = false;
@@ -869,14 +877,14 @@ function onTabTitle(tab) {
     // 6.6.30: the title number is kept by the blink filter for a while after it has gone, so a new message can arrive as a number that is not "above" it: the number on the
     // Messenger icon above the one that was looked at counts as a new message on its own
     const est0 = waBarMsg(info, titleCount(tab.title));
-    if (!u.rose && est0 > 0 && titleCount(tab.title) > 0 && !waBusy.has(tab.id) && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) {
+    if (!u.rose && est0 > 0 && titleCount(tab.title) > 0 && !waBusy.has(tab.id) && (!info.list || info.mk) && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) {
       waBarSeen(est0);
       if (est0 > (await waLookedGet()).msg) {
         waBarNote = waBarText(info);
         waSweep(true).catch(() => {});
       }
     }
-    if (u.rose && u.total > 0 && !waBusy.has(tab.id) && info && !info.list && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) {
+    if (u.rose && u.total > 0 && !waBusy.has(tab.id) && info && (!info.list || info.mk) && !((info.chats) || []).some((c) => c && !c.you && c.src === "unread")) {
       const own = titleCount(tab.title);
       let quiet = waBarQuiet(info, own);
       for (let again = 0; again < 2 && !quiet && waBarLag(info, own); again++) {

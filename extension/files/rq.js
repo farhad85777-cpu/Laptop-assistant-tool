@@ -217,9 +217,9 @@ async function rqCycleMs(sm) {
 }
 
 // Where this profile sits inside the cycle, 0 (start) to 1 (6.6.2: by the laptop's number and the profile's ID number, not by chance).
-// The office has 25 laptops with up to 25 profiles each. The cycle is cut into 25 places by the profile (its ID number, or - while none is set -
+// The office has 25 laptops with up to 50 profiles each (6.9.9). The cycle is cut into 25 places by the profile (its ID number, or - while none is set -
 // a fixed place from its install id), and inside each place every laptop has its own moment, laptop 01 first ... laptop 25 last:
-//   phase = (profile place + (laptop number - 1) / 25) / 25
+//   phase = (profile place + (laptop number - 1) / 25) / 25     (ID 26 - 50: half a place later)
 // So two laptops are never refreshing at the same moment (about 2 seconds apart in a 20 minute cycle), and the profiles of one laptop are
 // a 25th of the cycle apart (48 seconds in 20 minutes) - nothing lands together, and the Assistant's turns keep one laptop to one tab at a time.
 // A name without a number (a laptop that is not "Laptop NN") is spread by a hash of its name, as in 6.6.0.
@@ -235,7 +235,7 @@ function rqHash01(s) {
 async function rqPhase() {
   try {
     const c = await getConfig();
-    const n = Number((/\d+/.exec(c.laptopName || "") || [])[0]) || 0;
+    const n = mmLapNo(c.laptopName);
     if (n < 1) return rqHash01(String(c.laptopName || "") + "|" + String(c.installId || ""));
     let id = 0;
     try {
@@ -246,7 +246,11 @@ async function rqPhase() {
     }
     const K = RQ_OFFICE_LAPTOPS;
     const place = id >= 1 ? (Math.floor(id) - 1) % K : Math.min(K - 1, Math.floor(rqHash01(String(c.installId || "")) * K));
-    return (place + ((n - 1) % K) / K) / K;
+    // 6.9.9: ID 26 - 50 of a laptop come half a place later than ID 1 - 25: between the moments of two other laptops, and far from the laptop's own other profiles
+    const late = id >= 1 && Math.floor((Math.floor(id) - 1) / K) % 2 ? 0.5 : 0;
+    // 6.9.10: the male office a quarter of a step beside the ladies office: never the same moment
+    const side = mmOffice(c.laptopName) === "male" ? 0.25 / K : 0;
+    return ((place + ((n - 1) % K) / K + side + late) / K) % 1;
   } catch (e) {
     return 0;
   }
@@ -313,7 +317,7 @@ async function rqCaught() {
 async function rqFirstOffsetMs() {
   try {
     const c = await getConfig();
-    const n = Number((/\d+/.exec(c.laptopName || "") || [])[0]) || 1;
+    const n = mmLapNo(c.laptopName) || 1;
     let h = 0;
     for (const ch of String(c.installId || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return ((n - 1) % 30) * 11000 + (h % 10000);
