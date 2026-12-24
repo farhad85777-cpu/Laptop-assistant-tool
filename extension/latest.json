@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.7",
-  "built": "2026-12-24T00:55:29Z",
+  "version": "6.9.8",
+  "built": "2026-12-24T01:20:45Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "9a4aaf1b12dd919dd10a1ed3a4804b05ddba1cec22aab29d9e7d8da1ec856152",
+      "sha256": "8a3b0d0c9845fdc37069dcf227c47cf6e2a0ac6370624ced2cd876a9008b4b7b",
       "size": 51187
     },
     {
@@ -106,7 +106,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "f02a1f0ccb86d536085394c609f9b615d2a65efcb70bb382e3d2e30bb9ef3440",
+      "sha256": "3d0cc1e3f6ffb3559d2dd2adda6e8e5ad0f9eadd61aa9ad7191ab757168db0ef",
       "size": 1466
     },
     {
@@ -155,8 +155,8 @@
       "size": 21275
     },
     {
-      "path": "sw-6.9.7.js",
-      "sha256": "2756481712d36e2e81e72bac50ceb80e6f97168e54d47f9409820dc60f0e3c40",
+      "path": "sw-6.9.8.js",
+      "sha256": "768de33a2d9ea22c052442436106b65cd5dbd5ccbc58813359d6ba099dcb998a",
       "size": 262
     },
     {
@@ -176,8 +176,8 @@
     },
     {
       "path": "wa.js",
-      "sha256": "5731c462764f1aca121bb4d245efa366515175b445cbfca61bba962b310540d4",
-      "size": 71429
+      "sha256": "e3c4f327019c3aa9eac404597a41cdb5c1c8f676a67042cb79f50d73aa53c19c",
+      "size": 71504
     },
     {
       "path": "wasend.js",
@@ -194,5 +194,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.7: the WhatsApp reply goes into the open chat box; the customer is checked by his own words"
+  "note": "6.9.8: the listing of a customer is remembered also when his message holds a dot"
 }

@@ -1270,7 +1270,7 @@ async function waTellMore(job) {
     // his very words must fit (a reminder holds several messages: "1. ...", "2. ..."). The same name alone proves nothing: it may be another Hamid.
     // The address is never added: a wrong address would send the answer to somebody else, a missing one only costs a few seconds.
     const words = [job.customerText].concat(String(job.customerText).split("\n").map((t) => t.replace(/^\s*\d{1,2}\.\s+/, "")));
-    const same = mine.filter((x) => words.some((w) => waSameText(x.t, w)));
+    const same = mine.filter((x) => words.some((w) => waSameText(x.t, w) || waSameText(waStrip(x.t), w))); // the program cuts a short end after a dot
     return Object.assign({}, job, { item: only(same, "i") });
   } catch (e) {
     return job;
