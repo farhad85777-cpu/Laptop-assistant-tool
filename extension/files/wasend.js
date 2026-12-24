@@ -44,7 +44,8 @@
 
   // the listing of this customer is named in this text ("Hamid \u00b7 26 kva generator asap")
   function sameItem(job, text) {
-    const want = squash(job.item);
+    // it may have been cut, and it may carry the price ("26 kva generator \u00a31,100")
+    const want = squash(String(job.item || "").replace(/\u00a3\s?\d[\d,.]*/g, " ").replace(/(\u2026|\.\.\.)\s*$/, ""));
     return want.length > 3 && squash(text).includes(want);
   }
   // 6.9.1: the address says it is this chat, but the title names somebody else entirely (no word in common) and the customer's message is not in it: not this chat
@@ -58,10 +59,9 @@
     if (words(title).some((w) => mine.includes(w))) {
       if (!job.item && !job.customerText) return false;
       const pane = list.closest('[role="main"]') || list;
-      if (sameItem(job, list.getAttribute("aria-label")) || sameItem(job, pane.innerText)) return false;
+      if (!piecesOf(job).length && (sameItem(job, list.getAttribute("aria-label")) || sameItem(job, pane.innerText))) return false;
     }
-    const said = squash(job.customerText).slice(0, 25);
-    return !(said && squash(list.innerText).includes(said));
+    return !piecesOf(job).some((t) => customerSaid(list, t));
   }
   function findChat(job, direct) {
     const boxes = composers();
@@ -69,7 +69,7 @@
     const want = squash(job.name);
     boxes.forEach((c) => {
       const list = listOf(c);
-      if (list && job.name && (low(nameOf(list)) === low(job.name) || (want && squash(nameOf(list)) === want))) named.push({ composer: c, list: list });
+      if (list && job.name && proven(job, list) && (low(nameOf(list)) === low(job.name) || (want && squash(nameOf(list)) === want))) named.push({ composer: c, list: list });
     });
     if (named.length) {
       const c = named.find((x) => x.composer.closest('[role="main"]')) || named[0];
@@ -90,7 +90,7 @@
       const main = boxes.filter((c) => c.closest('[role="main"]'));
       if (main.length === 1) {
         const list = listOf(main[0]) || main[0].closest('[role="main"]');
-        if (list && !otherPerson(job, list)) return { composer: main[0], list: list };
+        if (list && !otherPerson(job, list) && proven(job, list)) return { composer: main[0], list: list };
       }
     }
     // 6.9.2: the row of this customer was pressed and the open chat carries exactly the same title ("name \u00b7 listing")
@@ -98,7 +98,7 @@
       const main = boxes.filter((c) => c.closest('[role="main"]'));
       if (main.length === 1) {
         const m = main[0].closest('[role="main"]');
-        if (!otherPerson(job, listOf(main[0]) || m) && squash(m.innerText).includes(squash(job.pickedTitle))) return { composer: main[0], list: listOf(main[0]) || m };
+        if (!otherPerson(job, listOf(main[0]) || m) && proven(job, listOf(main[0]) || m) && squash(m.innerText).includes(squash(job.pickedTitle))) return { composer: main[0], list: listOf(main[0]) || m };
       }
     }
     return null;
@@ -264,6 +264,9 @@
       const said = squash(job.customerText).slice(0, 25);
       rows = list
         .filter((e) => {
+          // the title is written in the usual way but with another name ("Jack Smith \u00b7 ..." for "Jack"): somebody else
+          const m = /^(.+?)\s*[\u00b7\u2022]\s*(.+)$/.exec(clean(String(e.innerText || "").split("\n")[0]));
+          if (m && !ONLYTIME.test(m[2]) && squash(m[1]) !== squash(job.name)) return false;
           const t = linesOf(e).join(" | ");
           return nm.test(t) && (sameItem(job, t) || (said.length > 5 && squash(t).includes(said)));
         })
@@ -272,6 +275,11 @@
     if (rows.length > 1) {
       const it = rows.filter((x) => sameItem(job, x.title || textOf(x.el)));
       if (it.length) rows = it;
+    }
+    if (rows.length > 1) {
+      // still two: the one whose last message in the list is his
+      const his = rows.filter((x) => piecesOf(job).some((t) => linesOf(x.el).some((l) => { const w = squash(bare(l.replace(/\s*[\u00b7\u2022]\s*[^\u00b7\u2022]{1,14}$/, ""), job.name)); return w === t || (t.length >= 10 && w.startsWith(t)); })));
+      if (his.length === 1) rows = his;
     }
     return rows;
   }
@@ -384,10 +392,25 @@
     if (m) return { you: true, text: clean(m[1]) };
     return null;
   }
+  // 6.9.7: the messages of a chat as pieces of the page: the rows, or (when the page has no rows) every element that holds text itself
+  const ownText = (e) => Array.from(e.childNodes).some((n) => n.nodeType === 3 && clean(n.nodeValue));
+  function unitsOf(list) {
+    const rows = Array.from(list.querySelectorAll('[role="row"]'));
+    if (rows.length) return rows;
+    const autos = Array.from(list.querySelectorAll('[dir="auto"]'));
+    return autos.length ? autos : Array.from(list.querySelectorAll("div, span, p")).filter(ownText);
+  }
+  // the texts of one message: marked ones first, else every little text in it
+  function textsOf(unit) {
+    const see = (x) => clean(x.innerText || x.textContent);
+    let t = Array.from(unit.querySelectorAll('[dir="auto"]')).map(see).filter(Boolean);
+    if (!t.length) t = Array.from(unit.querySelectorAll("div, span, p")).filter(ownText).map(see).filter(Boolean);
+    return t.length ? t : [see(unit)].filter(Boolean);
+  }
   function messagesOf(list) {
     const out = [];
-    list.querySelectorAll('[role="row"]').forEach((row) => {
-      const texts = Array.from(row.querySelectorAll('[dir="auto"]')).map((x) => clean(x.innerText)).filter(Boolean);
+    unitsOf(list).forEach((row) => {
+      const texts = textsOf(row);
       let pm = null;
       for (const s of [row.getAttribute("aria-label") || ""].concat(texts)) {
         pm = s ? parseRow(s) : null;
@@ -400,7 +423,7 @@
   }
   function employeeAnswer(list, job) {
     const msgs = messagesOf(list);
-    const want = squash(job.customerText).slice(0, 40);
+    const want = piecesOf(job).pop() || "";
     let at = -1;
     for (let i = msgs.length - 1; i >= 0 && want; i--) {
       const have = squash(msgs[i].text);
@@ -617,7 +640,7 @@
   }
 
   // types the answer into this chat and sends it. "find" looks the same chat up again (Facebook redraws its pages)
-  async function deliver(job, chat, find) {
+  async function deliver(job, chat, find, gave) {
     let composer = chat.composer;
     if (!job.force) {
       const answered = employeeAnswer(chat.list, job);
@@ -631,13 +654,22 @@
       const c = find();
       return !!c && !!needle && count(squash(c.list.textContent), needle) > before;
     };
+    const typedAt = Date.now();
     type(composer, job.text);
     await sleep(800);
     // 6.9.3: the person pressed Enter in this very moment: our words have gone already. Never a second time.
     if (!left(composer) && (await waitFor(inList, 3000))) return { ok: true };
     // the person typed a letter in between: our words are taken out, theirs stay
-    if (job.pressId && squash(composer.innerText) !== needle && String(composer.innerText).includes(job.text)) {
-      const rest = String(composer.innerText).replace(job.text, "");
+    if (job.pressId && !left(composer) && enterAt >= typedAt) return { ok: true, unconfirmed: true }; // Enter was really pressed: it went, even if the page is slow to show it
+    const lines = String(job.text).split("\n").map((t) => t.trim()).filter(Boolean);
+    let rest = String(composer.innerText).replace(/\u00a0/g, " ");
+    const whole = lines.every((t) => {
+      const has = rest.includes(t);
+      rest = rest.replace(t, "");
+      return has;
+    });
+    if (job.pressId && squash(composer.innerText) !== needle && whole) {
+      rest = rest.replace(/\n+/g, " ").trim();
       empty(composer);
       if (clean(rest)) type(composer, rest);
       return { ok: false, reason: "openbusy" };
@@ -682,6 +714,7 @@
       empty(composer);
       return { ok: false, reason: "nosend" };
     }
+    if (gave) gave(); // the person may write on, in the box where they were
     const list = () => (document.contains(chat.list) ? chat.list : (find() || {}).list);
     const seen = await waitFor(() => !!list() && (needle ? count(squash(list().textContent), needle) > before : true), 12000);
     await sleep(2500);
@@ -693,15 +726,90 @@
   }
 
   // ---------- 6.9.3: the customer's chat is already open in a tab of the person: the answer goes in there ----------
+  let enterAt = 0; // when a real hand last pressed Enter
+  document.addEventListener("keydown", (e) => { if (e.isTrusted && e.key === "Enter") enterAt = Date.now(); }, true);
   let handAt = 0; // when a real hand last typed or pressed here
   ["keydown", "pointerdown", "input", "paste"].forEach((t) => document.addEventListener(t, (e) => { if (e.isTrusted && !delivering) handAt = Date.now(); }, true));
   let delivering = false;
   // the open chat of exactly this customer, or null. Stricter than findChat: this page was not opened by us, so a name alone is never enough.
-  function openNow(job) {
-    if (!job.name && !threadId(job.url)) return null;
+  // 6.9.4: works for the whole Messenger page AND for the small chat box at the bottom of any Facebook page. "why" collects what did not fit (for the status page, no names, no texts).
+  const GENERIC = /^(hi|hiya|hello|hey)?(there|mate)?(yes|no|ok|okay|thanks|thankyou|howmuch(isit|isthis)?|(whatsthe|bestprice|price)|(isthis|isit)?(item|generator)?(still)?available(please|mate)?)?$/;
+  // does this chat hold these words of the CUSTOMER (never our own)? A short one ("ok") must be a whole message of his, a longer one may be the beginning
+  function customerSaid(list, piece) {
+    return unitsOf(list).some((row) => {
+      const texts = [row.getAttribute("aria-label") || ""].concat(textsOf(row)).filter(Boolean);
+      const pm = texts.map(parseRow).find(Boolean);
+      if (pm ? pm.you : /^you sent/i.test(clean(textOf(row)))) return false;
+      return texts.concat(pm ? [pm.text] : []).some((t) => squash(t) === piece || (piece.length >= 6 && squash(t).includes(piece)));
+    });
+  }
+  // the customer's words, message by message (a reminder holds several: "1. ...", "2. ...")
+  // the list writes a Marketplace message as "Hamid: Is this still available?": the name in front is not part of his words
+  function bare(t, name) {
+    t = clean(String(t).replace(/^\s*\d{1,2}\.\s+/, ""));
+    const m = /^([^:]{1,40}):\s*(\S[\s\S]*)$/.exec(t);
+    if (!m || !name) return t;
+    const who = squash(m[1]);
+    return who && (who === squash(name) || who === squash(clean(name).split(" ")[0])) ? m[2] : t;
+  }
+  // a photo, a voice message, a call ...: there are no words that could be found again
+  const NOWORDS = /\b(sent|shared|started|missed|called|liked|reacted|replied)\b.{0,20}\b(a|an|you|the|to|photo|video|attachment|sticker|gif|voice|location|chat|call)\b/i;
+  // a message of signs only (a thumb, a heart): Facebook may draw it as a picture with the sign as its name
+  function signsSaid(list, text) {
+    const want = clean(text).replace(/\s|\ufe0f/g, "");
+    return !!want && unitsOf(list).some((u) => {
+      const own = textsOf(u);
+      if (own.some((t) => /^you sent/i.test(t) || (parseRow(t) || {}).you) || (parseRow(u.getAttribute("aria-label") || "") || {}).you) return false;
+      return own.some((t) => t.replace(/\s|\ufe0f/g, "") === want) || Array.from(u.querySelectorAll("img[alt]")).some((i) => i.alt.replace(/\ufe0f/g, "") === want);
+    });
+  }
+  // 6.9.6: is this open chat really the one the answer is for? The name alone is not enough: his own words must stand in it (or, when there are none, the listing).
+  function proven(job, list) {
+    const tid = threadId(job.url);
+    if (tid && list.closest('[role="main"]') && threadId(location.href) === tid && !job.pickedId) return true;
+    const parts = piecesOf(job);
+    // the title of this chat names ANOTHER listing than the one he wrote about: somebody else with the same name
+    const label = clean(list.getAttribute("aria-label") || "");
+    const dot = label.indexOf(" \u00b7 ");
+    const wantItem = squash(String(job.item || "").replace(/\u00a3\s?\d[\d,.]*/g, " "));
+    const hasItem = dot > 0 ? squash(label.slice(dot + 3)) : "";
+    if (wantItem.length > 3 && hasItem.length > 3 && !sameItem(job, label) && !wantItem.includes(hasItem)) {
+      const pane = list.closest('[role="main"]') || list;
+      if (!sameItem(job, pane.innerText)) return false;
+    }
+    if (parts.length && !NOWORDS.test(job.customerText)) return parts.some((t) => customerSaid(list, t));
+    // signs only: they must stand in the chat too
+    if (!parts.length && clean(job.customerText)) return signsSaid(list, bare(job.customerText, job.name));
+    // a photo or a voice message: only when the same notice, or a picture of his, stands in it
+    if (parts.length && !parts.some((t) => customerSaid(list, t)) && !unitsOf(list).some((u) => u.querySelector("img, video, audio, svg") && !/^you sent/i.test(clean(textOf(u))))) return false;
+    if (squash(job.item).length <= 3) return true; // nothing else is known
+    const pane = list.closest('[role="main"]') || list;
+    return sameItem(job, list.getAttribute("aria-label")) || sameItem(job, pane.innerText);
+  }
+  function piecesOf(job) {
+    return String(job.customerText || "")
+      .split("\n")
+      .map((t) => squash(bare(t, job.name)).slice(0, 40))
+      .filter((t) => t.length >= 2);
+  }
+  // the frame of one chat: the header with the title, the listing on top, the messages and the box. Never the whole page (other listings live there).
+  function frameOf(list, c) {
+    let box = list;
+    for (let el = list.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (el.getAttribute("role") === "main" && !threadId(location.href)) break;
+      if (el.querySelector('[role="main"], [role="banner"]') || el.querySelectorAll('[aria-label^="Messages in conversation"]').length > 1) break;
+      if (el.querySelectorAll('[contenteditable="true"]').length > 1) break;
+      if (!threadId(location.href) && el.getBoundingClientRect().width > 620) break;
+      box = el;
+    }
+    return box.contains(c) ? box : null;
+  }
+  function openNow(job, why) {
+    const note = (t) => why && why.push(t);
     const tid = threadId(job.url);
     const here = threadId(location.href);
-    const said = squash(job.customerText).slice(0, 40);
+    if (!job.name && !tid) return null;
+    const parts = piecesOf(job);
     const hits = [];
     composers().forEach((c) => {
       const list = listOf(c);
@@ -710,18 +818,28 @@
       if (tid && main && here) {
         // both addresses are known: they decide
         if (tid === here && !otherPerson(job, list)) hits.push({ composer: c, list: list });
+        else if (squash(nameOf(list)) === squash(job.name)) note("page:other address");
         return;
       }
-      const label = clean((list.getAttribute("aria-label") || "").replace(/^Messages in conversation\s*(with|titled)?\s*/i, ""));
       if (!job.name || squash(nameOf(list)) !== squash(job.name)) return;
-      // no address to compare: the name, the listing and the customer's own message must all be there
-      let box = main || list.parentElement;
-      for (let i = 0; !main && i < 8 && box && !box.contains(c); i++) box = box.parentElement;
-      const title = sameItem(job, label) || (box && sameItem(job, box.innerText));
-      if (!title || said.length < 2 || !squash(list.innerText).includes(said)) return;
-      if (customerRows(job).length > 1) return; // two customers of this name for this listing
+      const kind = main && here ? "page" : "box";
+      const box = frameOf(list, c);
+      if (!box) return note(kind + ":no frame");
+      const label = list.getAttribute("aria-label") || "";
+      const said = parts.filter((t) => customerSaid(list, t));
+      if (!said.length && !(!parts.length && signsSaid(list, bare(job.customerText || "", job.name)))) return note(kind + ":message not in it");
+      // the box may carry its own address (one conversation link): when both are known they must be the same
+      const ids = new Set(Array.from(box.querySelectorAll('a[href*="/t/"]')).map((a) => threadId(a.getAttribute("href"))).filter(Boolean));
+      if (tid && ids.size === 1) {
+        if (!ids.has(tid)) return note(kind + ":other address");
+      } else if (squash(job.item).length > 3) {
+        // the listing
+        if (!sameItem(job, label) && !sameItem(job, box.innerText)) return note(kind + ":other listing");
+      } else if (!said.some((t) => t.length >= 10 && !GENERIC.test(t))) return note(kind + ":listing not known"); // only "Is this available?": everybody writes that
+      if (customerRows(job).length > 1) return note(kind + ":two rows of this name");
       hits.push({ composer: c, list: list });
     });
+    if (hits.length > 1) note("two chats fit");
     return hits.length === 1 ? hits[0] : null;
   }
   // somebody is writing here: up to 20 seconds of waiting, their words are never touched
@@ -734,17 +852,37 @@
     const chat = await waitFor(free, 20000);
     if (!chat) return { ok: false, reason: openNow(job) ? "openbusy" : "notopen" };
     const was = document.activeElement;
-    delivering = true;
+    let caret = null; // where exactly their cursor stood
     try {
-      return await deliver(job, chat, () => openNow(job));
-    } finally {
+      const g = window.getSelection();
+      if (was && was !== document.body && g.rangeCount && was.contains(g.getRangeAt(0).startContainer)) caret = g.getRangeAt(0).cloneRange();
+    } catch (e) {
+      /* fine */
+    }
+    delivering = true;
+    let back = false;
+    const giveBack = () => {
+      if (back) return;
+      back = true;
       delivering = false;
       try {
         const f = document.activeElement;
-        if (was && was !== document.body && document.contains(was) && (!f || f === document.body || f === chat.composer)) was.focus({ preventScroll: true });
+        if (was && was !== document.body && document.contains(was) && (!f || f === document.body || f === chat.composer)) {
+          was.focus({ preventScroll: true });
+          if (caret && was !== chat.composer) {
+            const g = window.getSelection();
+            g.removeAllRanges();
+            g.addRange(caret);
+          }
+        }
       } catch (e) {
         /* fine */
       }
+    };
+    try {
+      return await deliver(job, chat, () => openNow(job), giveBack);
+    } finally {
+      giveBack();
     }
   }
 
@@ -754,12 +892,13 @@
       if (msg.type === "waReady") sendResponse({ ready: true });
       else if (msg.type === "waOpenChat") {
         let open = false;
+        const why = [];
         try {
-          open = !!openNow(msg.job);
+          open = !!openNow(msg.job, why);
         } catch (e) {
           open = false;
         }
-        sendResponse({ open: open });
+        sendResponse({ open: open, why: why.slice(0, 3).join(", ") });
       } else if (msg.type === "waSendOpen") {
         sendOpen(msg.job).then(sendResponse, (e) => sendResponse({ ok: false, reason: "type", detail: String((e && e.message) || e) }));
         return true;

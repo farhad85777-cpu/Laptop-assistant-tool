@@ -929,6 +929,7 @@ async function waFlushNow() {
       if (!(await waReady())) return; // keep them: nothing is opened while they cannot be delivered
       await waLook(items);
     }
+    await waTold(items);
     const id = await identity();
     const idNo = await waIdNo();
     // 6.6.23: "id" never changes for one message / reminder: the program can recognise one it already has (a retry after the internet came back)
@@ -1242,15 +1243,43 @@ async function waJobs() {
     waJobsBusy = 0;
   }
 }
+// 6.9.4: the program gives a reply back with the customer's name and words, but without the listing. So this profile remembers what it reported itself
+// (name, words, listing, address) and adds the listing and the address to the reply. Two different ones that both fit = not known, never a guess.
+const WA_TOLD_MS = 7 * 86400e3;
+async function waTold(items) {
+  try {
+    await waLocked(async () => {
+      const now = Date.now();
+      const old = (await waGet("waToldList", [])).filter((x) => x && now - x.at < WA_TOLD_MS);
+      const add = items.filter((x) => x && x.name).map((x) => ({ n: String(x.name).trim().toLowerCase(), t: String(x.text || "").slice(0, 600), i: String(x.item || "").slice(0, 90), u: x.url || "", at: now }));
+      await chrome.storage.local.set({ waToldList: old.concat(add).slice(-150) });
+    });
+  } catch (e) {
+    /* only a memory */
+  }
+}
+async function waTellMore(job) {
+  try {
+    if (!job.name || job.item || !job.customerText) return job;
+    const n = String(job.name).trim().toLowerCase();
+    const mine = (await waGet("waToldList", [])).filter((x) => x && x.n === n && Date.now() - x.at < WA_TOLD_MS);
+    const only = (list, f) => {
+      const m = new Map(list.filter((x) => x[f]).map((x) => [f === "i" ? waAlnum(x[f]) : x[f], x[f]]));
+      return m.size === 1 ? Array.from(m.values())[0] : "";
+    };
+    // his very words must fit (a reminder holds several messages: "1. ...", "2. ..."). The same name alone proves nothing: it may be another Hamid.
+    // The address is never added: a wrong address would send the answer to somebody else, a missing one only costs a few seconds.
+    const words = [job.customerText].concat(String(job.customerText).split("\n").map((t) => t.replace(/^\s*\d{1,2}\.\s+/, "")));
+    const same = mine.filter((x) => words.some((w) => waSameText(x.t, w)));
+    return Object.assign({}, job, { item: only(same, "i") });
+  } catch (e) {
+    return job;
+  }
+}
 async function waRun(job) {
   let out;
   try {
-    // 6.9.2: a reply without the chat's address: the address noted later for this customer is used
-    if (!job.url && job.name) {
-      const k = (await waGet("waKnown", {}))[String(job.name).trim().toLowerCase()];
-      // two customers can have the same name: only when it is the same message about the same listing
-      if (k && k.u && k.it && job.item && waAlnum(k.it) === waAlnum(job.item) && job.customerText && waSameText(k.t, job.customerText)) job = Object.assign({}, job, { url: k.u });
-    }
+    job = await waTellMore(job);
     out = await waTab(() => waSendOnFacebook(job), 240000 + WA_SEND_WAIT_MS + 150000); // the wait for a pause comes on top of the 4 minutes the sending itself had
   } catch (e) {
     out = { ok: false, reason: "tab", detail: String((e && e.message) || e) };
@@ -1361,7 +1390,12 @@ async function waSendInOpenChat(job) {
   }
   const asked = await Promise.all(tabs.map((t) => waWithin(3000, chrome.tabs.sendMessage(t.id, { type: "waOpenChat", job: job }), null).catch(() => null)));
   const open = tabs.filter((t, i) => asked[i] && asked[i].open === true).sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
-  if (!open.length) return null;
+  if (!open.length) {
+    const why = asked.map((a) => a && a.why).filter(Boolean);
+    const mute = asked.filter((a) => !a).length;
+    if (why.length || mute) waDbg({}, "Reply #" + (job.code || "?") + ": a tab of its own is used" + (why.length ? ", the open chat did not fit (" + why.join("; ").slice(0, 200) + ")" : "") + (mute ? ", " + mute + " Facebook tab(s) gave no answer (refresh them once)" : ""));
+    return null;
+  }
   const id = open[0].id;
   waBusy.add(id); // this tab is not refreshed meanwhile
   waShared.add(id);

@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.3",
-  "built": "2026-12-23T22:03:25Z",
+  "version": "6.9.7",
+  "built": "2026-12-24T00:55:29Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "d117eb5d6c4a7e021bbf489b753cfc88e3baae95c734b0ffacf19285125246f0",
+      "sha256": "9a4aaf1b12dd919dd10a1ed3a4804b05ddba1cec22aab29d9e7d8da1ec856152",
       "size": 51187
     },
     {
@@ -106,7 +106,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "19bf16f9cf8192ef687aa3380c360710e6cda8ab8ebe351f379d015d74f92e62",
+      "sha256": "f02a1f0ccb86d536085394c609f9b615d2a65efcb70bb382e3d2e30bb9ef3440",
       "size": 1466
     },
     {
@@ -155,8 +155,8 @@
       "size": 21275
     },
     {
-      "path": "sw-6.9.3.js",
-      "sha256": "7da697b417271902702f2423e331ba097e42e59cac5e7e32db0dfbe3130b829b",
+      "path": "sw-6.9.7.js",
+      "sha256": "2756481712d36e2e81e72bac50ceb80e6f97168e54d47f9409820dc60f0e3c40",
       "size": 262
     },
     {
@@ -176,13 +176,13 @@
     },
     {
       "path": "wa.js",
-      "sha256": "7306173f0cc6b442162b4b9d3b17ebb3970351dd451109530b98e889d62ec954",
-      "size": 69544
+      "sha256": "5731c462764f1aca121bb4d245efa366515175b445cbfca61bba962b310540d4",
+      "size": 71429
     },
     {
       "path": "wasend.js",
-      "sha256": "548f025264a30aa4af0db4b2119d08bceb6bcb0913b5f16261b4a917839e6566",
-      "size": 39149
+      "sha256": "25be275253966033d1e59591528d538e502f7d6269cb2a6a0cdfedb69a17f3d0",
+      "size": 48070
     },
     {
       "path": "zoom.js",
@@ -194,5 +194,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.3: the WhatsApp reply goes into the customer's chat when it is already open"
+  "note": "6.9.7: the WhatsApp reply goes into the open chat box; the customer is checked by his own words"
 }
