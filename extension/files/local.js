@@ -49,6 +49,47 @@ function mmLapNo(name) {
   const n = Number((/\d+/.exec(String(name || "")) || [])[0]) || 0;
   return n > 0 && mmOffice(name) === "male" ? n + 50 : n;
 }
+// 6.9.12: the Laptop Assistant keeps the numbers of this laptop (see idno.js). A question to 127.0.0.1, no internet. null = no Assistant (or an older one)
+async function noAsk(q) {
+  const s = await chrome.storage.local.get(["installId", "profileName", "detectedName", "fallbackId"]);
+  if (!s.installId) return null;
+  try {
+    const r = await fetch("http://127.0.0.1:3791/ext/number", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ i: s.installId, name: s.profileName || s.detectedName || "Profile " + (s.fallbackId || "") }, q)),
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000)
+    });
+    return r.ok ? await r.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+// state: "ok" = the Assistant gives the number, "wait" = it is giving the first ones, "off" = its tick is off, "full" = more than 100, "" = by hand
+function noState(old, r, now) {
+  if (!r) {
+    // not running for a moment: nothing changes. Not there for a day: the number is typed by hand again
+    const keep = old.state === "ok" && now - (old.okAt || 0) < 24 * 3600e3;
+    return keep ? Object.assign({}, old, { at: now }) : { at: now, state: "" };
+  }
+  if (r.off) return { at: now, state: "off" };
+  if (r.wait > 0) return { at: now, state: "wait", until: now + r.wait * 1000 };
+  if (r.no > 0) return { at: now, okAt: now, state: "ok", no: r.no };
+  return { at: now, state: r.full ? "full" : "" };
+}
+// Somebody types a number: is it free? -> "" = take it, else the reason in words
+async function noClaim(no) {
+  const old = (await chrome.storage.local.get("mmNo")).mmNo || {};
+  const r = await noAsk(no > 0 ? { a: "set", no: no } : { a: "get" });
+  if (!r) return old.state === "ok" ? "The Laptop Assistant does not answer. It keeps the numbers of this laptop: start it and try again." : "";
+  if (r.off || r.full) return "";
+  if (r.wait > 0) return "This laptop is giving every profile its number by itself. Ready in about " + Math.ceil(r.wait / 60) + " min.";
+  if (r.taken) return "ID " + no + " belongs to " + r.taken + "." + (r.free ? " The next free number is " + r.free + "." : "");
+  if (!r.ok) return "This number cannot be used.";
+  await chrome.storage.local.set({ mmNo: { at: Date.now(), okAt: Date.now(), state: "ok", no: r.no } });
+  return no > 0 ? "" : "The number comes by itself on this laptop: ID " + r.no + ".";
+}
 async function libLoad() {
   const s = await chrome.storage.local.get([LIB_KEY]);
   let st = s[LIB_KEY];
@@ -457,6 +498,10 @@ async function libAction(a, cfg) {
       return ok({ locations: st.locations });
     case "saveSettings": {
       const s = a.settings || {};
+      if (s.idNo !== undefined && Number(s.idNo) !== st.settings.idNo) {
+        const no = await noClaim(Number(s.idNo) || 0);
+        if (no) return { ok: false, error: no };
+      }
       st.settings.idTotal = libInt(s.idTotal, 1, 100, st.settings.idTotal);
       st.settings.idNo = libInt(s.idNo, 0, st.settings.idTotal, st.settings.idNo);
       st.settings.perDay = libInt(s.perDay, 1, 100, st.settings.perDay);

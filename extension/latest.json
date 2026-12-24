@@ -1,13 +1,13 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.11",
-  "built": "2026-12-24T15:20:11Z",
+  "version": "6.9.12",
+  "built": "2026-12-24T19:14:27Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "9ab1de5be036fe072882beaef6cd7f7c8e7eb24015e5c2f8a6cb2858ed05cb40",
-      "size": 51733
+      "sha256": "5341bfc8078443b1a485cb2e0cc56f867b537a782bdf199fd9b9b380a7cbe0b4",
+      "size": 52132
     },
     {
       "path": "bkmodel.js",
@@ -75,14 +75,19 @@
       "size": 1801
     },
     {
+      "path": "idno.js",
+      "sha256": "4bbb2c32290fecc670ecabbfb23041e0d019398d6b7566fdcfec7535e561446a",
+      "size": 7097
+    },
+    {
       "path": "library.html",
       "sha256": "fa7b9d6b106c1454a7f3c3ffbf9b19812b300422369e7d715393ec4e2664fb88",
       "size": 12418
     },
     {
       "path": "library.js",
-      "sha256": "2fed29c271776cefbbd58db8357c229ef97b60ff209353be448891ab1f10c1cb",
-      "size": 31392
+      "sha256": "70408607433f0150a3fdd5dd4dfaedc875b667ae51d3abd14e18956aec495106",
+      "size": 34187
     },
     {
       "path": "libshare.js",
@@ -91,13 +96,13 @@
     },
     {
       "path": "listing.js",
-      "sha256": "1698fe7b64b2d69f9311622edebaea8a0cda7434e238802f65eab77b525e1218",
-      "size": 88311
+      "sha256": "c614b6aaf0bfefc2ac978b296ab313c84af8ac8d545399e4913caf181ec34147",
+      "size": 88738
     },
     {
       "path": "local.js",
-      "sha256": "6312e0fa33d2f63fd4f5ec40bd40acaee9abc9e4edaf7176684914ad4a0cd33c",
-      "size": 24972
+      "sha256": "8cec9bbf3b81e281f7e83d68974f3dc89fa3b1e075a779d4eb6261b375df31cc",
+      "size": 27566
     },
     {
       "path": "managed_schema.json",
@@ -106,7 +111,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "84a3fb549d2416f6783d1062ff0b40c7511350ecf8b8f01cd10a3265a55a0e86",
+      "sha256": "75c000626d355f5bd001304062676cdc451e590c44718a0e248aea70b9c4bb6d",
       "size": 1468
     },
     {
@@ -126,18 +131,18 @@
     },
     {
       "path": "popup.css",
-      "sha256": "735049011abd264918306ff5274d7aa6128302684e9cc857ac2426f53d4cafb7",
-      "size": 5622
+      "sha256": "9f1861edd9a79aa10a8c62f0cb4b1be37e40d50982adbdbc76b6af76a4f1c8d5",
+      "size": 5775
     },
     {
       "path": "popup.html",
-      "sha256": "180982cb3debdc98afdeeb4dadbbdf66035b5c77849cb043975d972133752aed",
-      "size": 1289
+      "sha256": "dd211c006cba5a1a5a3a88749a263eca10eb2e0b03e93d91ed88f26c327b4031",
+      "size": 1314
     },
     {
       "path": "popup.js",
-      "sha256": "18a1b6bb00cc3887bcb6ef732c7835b0bf8540b12c97cd33f7f1ad72faa0f0c2",
-      "size": 16220
+      "sha256": "cd6705920170beb4cfa9856fa5333821e6783c5cb6e158f2ca81d8acc2283370",
+      "size": 16953
     },
     {
       "path": "quietvideo.js",
@@ -155,8 +160,8 @@
       "size": 21689
     },
     {
-      "path": "sw-6.9.11.js",
-      "sha256": "a414d9af9e35997252bdbffd226db023d792437efeef65b791036f218f6c11f1",
+      "path": "sw-6.9.12.js",
+      "sha256": "c309c1c1388ea4c744e0cd4a878fcee1d38387abef189657a57652c023f34d64",
       "size": 263
     },
     {
@@ -176,8 +181,8 @@
     },
     {
       "path": "wa.js",
-      "sha256": "4a34eba5a96b65b488de482fa73f95f40914ad5abe0d2c546016e505987029c8",
-      "size": 96952
+      "sha256": "bf5866ee367d08d107283aa3f39621164f07fb2617760b93216a69dde5542c4f",
+      "size": 97316
     },
     {
       "path": "wasend.js",
@@ -194,5 +199,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.11: every customer message says when it was sent (Pakistan time)"
+  "note": "6.9.12: ID numbers by themselves, sign on the icon (no contact, locked ID, Marketplace closed), note for photo and voice messages"
 }

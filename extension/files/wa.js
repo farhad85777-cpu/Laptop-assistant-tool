@@ -1223,7 +1223,7 @@ async function waFlushNow() {
     const idNo = await waIdNo();
     // 6.6.23: "id" never changes for one message / reminder: the program can recognise one it already has (a retry after the internet came back)
     const off = items.length ? await waClockOff() : 0;
-    const out = items.map((x) => Object.assign({}, x, x.again ? {} : waSentOf(x, off), { id: String(x.chat || x.name || "").toLowerCase() + "|" + x.at + "|" + (x.again ? "r" : "m"), item: waIdTag(idNo) + waLine(x), idNo: idNo }));
+    const out = items.map((x) => Object.assign({}, x, x.again ? {} : waSentOf(x, off), { text: noMark(x.text, x.name) }, x.texts ? { texts: x.texts.map((t) => noMark(t, x.name)) } : {}, { id: String(x.chat || x.name || "").toLowerCase() + "|" + x.at + "|" + (x.again ? "r" : "m"), item: waIdTag(idNo) + waLine(x), idNo: idNo }));
     const r = await waCall("/wa/msg", { installId: id.installId, laptop: id.laptop, profile: id.profile, idNo: idNo, items: out, replied: Array.from(new Set(replied.map((n) => String(n).split("\u0001")[0]))), repliedChats: replied.map((n) => ({ name: String(n).split("\u0001")[0], chat: String(n).split("\u0001")[1] || String(n).trim().toLowerCase() })), alerts: alerts });
     if (!r || !r.ok) return; // everything is kept for the next try
     if (r && r.ok && Array.isArray(r.skips) && r.skips.length) await waApplySkips(r.skips).catch(() => {});
@@ -1640,6 +1640,7 @@ async function waTellMore(job) {
 async function waRun(job) {
   let out;
   try {
+    if (job.customerText) job = Object.assign({}, job, { customerText: noUnmark(job.customerText) }); // 6.9.12
     job = await waTellMore(job);
     out = await waTab(() => waSendOnFacebook(job), 240000 + WA_SEND_WAIT_MS + 150000); // the wait for a pause comes on top of the 4 minutes the sending itself had
   } catch (e) {
@@ -1898,7 +1899,7 @@ async function waReport() {
     const id = await identity();
     const st = await libLoad();
     const lim = await idLimitInfo(st);
-    const s = await chrome.storage.local.get(["mpState", "fbState", "fbStateAt"]);
+    const s = await chrome.storage.local.get(["mpState", "fbState", "fbStateAt", "fbSince"]);
     const tabs = await chrome.tabs.query({ url: FB_URLS });
     const idSeen = Number(st.settings.idNo) || 0;
     if ((Number((await chrome.storage.local.get("waIdSeen")).waIdSeen) || 0) !== idSeen) await chrome.storage.local.set({ waIdSeen: idSeen }); // for the status page
@@ -1912,7 +1913,8 @@ async function waReport() {
       fbTabs: tabs.length,
       fb: Date.now() - (s.fbStateAt || 0) < 20 * 60000 ? s.fbState || "" : "",
       mp: s.mpState || "",
-      limitToday: !!lim.fbLimit
+      limitToday: !!lim.fbLimit,
+      fbMin: s.fbSince ? Math.max(0, Math.round((Date.now() - s.fbSince) / 60000)) : 0 // 6.9.12: for how many minutes it has been like this
     });
   } catch (e) {
     /* the report is optional */

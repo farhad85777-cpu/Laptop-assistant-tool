@@ -54,3 +54,7 @@ button:disabled { opacity: .6; cursor: default; }
 #lib { width: 130px; flex: none; }
 #new { flex: 1; }
 .ft .b svg { flex: none; }
+/* 6.9.12 */
+#bad { flex: none; }
+#bad .err { margin: 0 20px 12px; }
+#bad small { display: block; margin-top: 3px; font-weight: 500; line-height: 1.4; }

@@ -237,16 +237,24 @@
     if (!lib.settings.idNo && section !== "settings") main.appendChild(idBanner());
     ({ ads: renderAds, batches: renderAds, posted: renderPosted, locations: renderLocations, settings: renderSettings, backup: renderBackup }[section] || renderAds)();
   }
+  // 6.9.12: the number comes by itself when the Laptop Assistant (1.8.2+) runs
+  const noInfo = () => new Promise((res) => chrome.runtime.sendMessage({ type: "noInfo" }, (r) => (void chrome.runtime.lastError, res(r || {}))));
+  const noWaitText = (i) => "This laptop is giving every profile its own ID number by itself. Ready in about " + i.waitMin + " min. Nothing to do.";
   function idBanner() {
     const b = el("div", { class: "banner" });
+    noInfo().then((i) => {
+      if (i.state !== "wait") return;
+      b.textContent = "";
+      b.appendChild(el("span", {}, noWaitText(i)));
+    });
     b.appendChild(el("span", {}, "First choose this profile's ID number. Every ID starts at its own part of the location list and uses all places before repeating one."));
     const opts = [];
     for (let i = 1; i <= lib.settings.idTotal; i++) opts.push([i, "ID " + i]);
     const s = selectOf(opts, 1, { "aria-label": "ID number" });
     const go = el("button", { class: "btn primary" }, "Save");
     go.onclick = async () => {
-      await libAction({ op: "saveSettings", settings: Object.assign({}, lib.settings, { idNo: Number(s.value) }) });
-      toast("Saved: this profile is ID " + s.value);
+      const r = await libAction({ op: "saveSettings", settings: { idNo: Number(s.value) } });
+      toast(r.ok ? "Saved: this profile is ID " + s.value : r.error);
       render();
     };
     return add(b, s, go);
@@ -541,6 +549,7 @@
     const idOpts = [[0, "Not set"]];
     for (let i = 1; i <= Math.max(s.idTotal, 1); i++) idOpts.push([i, "ID " + i]);
     const idNo = selectOf(idOpts, s.idNo);
+    const shownNo = s.idNo; // only a number that was really changed here is asked for
     const r1 = el("div", { class: "row" });
     add(r1, field("This profile's ID number", idNo, "each profile on a laptop gets a different number"), field("IDs on this laptop", total));
     const per = el("input", { type: "number", min: "1", max: "100" });
@@ -556,12 +565,43 @@
     add(c, r1, r2, field("Default description", tpl, "{price}, {location} and {name} are filled in automatically"));
     const save = el("button", { class: "btn primary", style: "margin-top:16px" }, "Save settings");
     save.onclick = async () => {
-      const r = await libAction({ op: "saveSettings", settings: { idNo: Number(idNo.value), idTotal: Number(total.value), perDay: Number(per.value), breakMin: Number(brk.value), dupDays: Number(dup.value) }, template: tpl.value });
+      const r = await libAction({ op: "saveSettings", settings: { idNo: Number(idNo.value) === shownNo ? undefined : Number(idNo.value), idTotal: Number(total.value), perDay: Number(per.value), breakMin: Number(brk.value), dupDays: Number(dup.value) }, template: tpl.value });
       toast(r.ok ? "Settings saved" : r.error);
       render();
     };
     c.appendChild(save);
     main.appendChild(c);
+    renderNumbers();
+  }
+  // 6.9.12: who has which number on this laptop. A number of a profile that no longer exists can be freed here (it is freed by itself after 30 days)
+  async function renderNumbers() {
+    const c = el("div", { class: "card pad", id: "numbers", style: "margin-top:14px" });
+    const i = await noInfo();
+    if (i.state === "wait") c.appendChild(el("div", { class: "help", style: "margin:0" }, noWaitText(i)));
+    if (i.state !== "ok" && i.state !== "wait") return;
+    if (section !== "settings" || $("numbers")) return;
+    main.appendChild(c);
+    if (i.state === "wait") return;
+    const r = await noAsk({ a: "list" });
+    if (!r || !r.list) return c.remove();
+    c.appendChild(el("h2", { style: "margin:0 0 4px;font-size:18px" }, "ID numbers on this laptop"));
+    c.appendChild(el("div", { class: "help", style: "margin:0 0 8px" }, "Every profile gets its number by itself, never two the same. The number of a deleted profile is free again after 30 days, or at once with the button."));
+    const old = (m) => (m < 15 ? "open now" : m < 120 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago");
+    r.list.forEach((x) => {
+      const row = el("div", { style: "display:flex;gap:10px;align-items:center;padding:5px 0" });
+      add(row, el("b", { style: "min-width:52px" }, "ID " + x.no), el("span", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, (x.name || "Profile") + (x.me ? " (this profile)" : "")), el("span", { class: "muted" }, x.me ? "open now" : old(x.agoMin)));
+      if (!x.me && x.agoMin >= 15) {
+        const b = el("button", { class: "btn sm" }, "Free this number");
+        b.onclick = async () => {
+          if (!confirm("Free number " + x.no + " (" + (x.name || "Profile") + ")? Only when this profile does not exist any more.")) return;
+          const a = await noAsk({ a: "free", no: x.no });
+          toast(a && a.ok ? "Number " + x.no + " is free" : "Not freed: the profile is in use or the Laptop Assistant does not answer");
+          render();
+        };
+        row.appendChild(b);
+      }
+      c.appendChild(row);
+    });
   }
 
   // ---------------- Backup ----------------

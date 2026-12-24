@@ -419,7 +419,12 @@
   const ext = (method, path, body) => ask({ type: "ext", method: method, path: path, body: body });
   const openLibrary = (section) => ask({ type: "openLibrary", section: section || "" });
   // Shown when this profile has no ID number yet: pick it here once.
-  function idSetup(body, after) {
+  async function idSetup(body, after) {
+    const auto = await ask({ type: "noInfo" }); // 6.9.12: the number comes by itself
+    if (auto && auto.state === "wait") {
+      body.appendChild(el("div", { class: "warn" }, "This laptop is giving every profile its own ID number by itself. Ready in about " + auto.waitMin + " min. Nothing to do, just come back."));
+      return;
+    }
     const w = el("div", { class: "warn" }, "Choose this profile's ID number first. Every ID gets its own locations, so two IDs never post the same place.");
     body.appendChild(w);
     const g = el("div", { class: "grid2" });
@@ -427,7 +432,8 @@
     for (let i = 1; i <= 50; i++) sel.appendChild(el("option", { value: i }, "ID " + i));
     const b = el("button", { class: "go", style: "margin-top:0" }, "Save");
     b.onclick = async () => {
-      await ask({ type: "lib", op: "saveSettings", settings: { idNo: Number(sel.value) } });
+      const r = await ask({ type: "lib", op: "saveSettings", settings: { idNo: Number(sel.value) } });
+      if (r && r.ok === false) return void (w.textContent = r.error);
       after();
     };
     g.appendChild(sel);

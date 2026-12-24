@@ -20,6 +20,7 @@
   let tab = "ads";
   let laptop = "";
   let wa = null;
+  let no = null; // 6.9.12: is the number given by itself, and what is wrong
   let upd = null; // the update state from the background (and from the Assistant, if it runs)
 
   function el(tag, attrs, text) {
@@ -95,7 +96,7 @@
     s.className = "state bk-wa";
     if (!n) {
       s.classList.add("warn", "bk-wa--off");
-      s.textContent = "Set ID";
+      s.textContent = no && no.state === "wait" ? "ID in " + no.waitMin + " min" : "Set ID";
     } else if (wa === null) {
       s.classList.add("bk-wa--off");
       s.textContent = "Checking...";
@@ -125,7 +126,7 @@
     let t = "";
     let warn = false;
     if (!lib.settings.idNo) {
-      t = "Choose this profile's ID number first (Settings).";
+      t = no && no.state === "wait" ? "The ID number comes by itself in about " + no.waitMin + " min." : "Choose this profile's ID number first (Settings).";
       warn = true;
     } else if (lim.fbLimit) {
       t = "Facebook says the limit is reached on this ID. Stop until tomorrow.";
@@ -165,6 +166,17 @@
     });
   }
 
+  // 6.9.12: what is wrong with this ID or this laptop, in plain words (the red "!" on the icon)
+  function trouble() {
+    const box = $("bad");
+    box.textContent = "";
+    ((no && no.trouble) || []).forEach((x) => {
+      const d = el("div", { class: "err" });
+      d.appendChild(el("div", {}, x.t));
+      d.appendChild(el("small", {}, x.s));
+      box.appendChild(d);
+    });
+  }
   function showErr(msg) {
     const l = $("list");
     const old = l.querySelector(".err");
@@ -342,6 +354,12 @@
         if (!wa && again) setTimeout(() => checkWa(false), 1800); // the first answer may be from before the poll
       });
     checkWa(true);
+    send({ type: "noInfo" }).then((i) => {
+      no = i;
+      head();
+      summary();
+      trouble();
+    });
     send({ type: "updInfo" }).then((u) => {
       upd = u;
       if (tab === "tools") list();

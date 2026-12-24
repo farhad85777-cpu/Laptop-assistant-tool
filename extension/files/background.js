@@ -1,5 +1,5 @@
-// Marketplace Monitor 6.9.11 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
-importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js");
+// Marketplace Monitor 6.9.12 - this first line changes with every version on purpose: if this file is byte-for-byte the same, Chrome keeps its old copies of the files loaded below.
+importScripts("config.js", "local.js", "libshare.js", "wa.js", "guard.js", "rq.js", "update.js", "heal.js", "newtab.js", "zoom.js", "idno.js");
 
 const VERSION = chrome.runtime.getManifest().version;
 const FB_URLS = ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://m.facebook.com/*", "https://www.messenger.com/*"];
@@ -73,16 +73,7 @@ function urlList(cfg) {
 }
 
 // ---------- talking to the dashboard ----------
-function setBadge() {
-  try {
-    chrome.action.setBadgeText({ text: "" }); // no red ERR badge: messages no longer depend on the dashboard
-  } catch (e) {
-    /* ignore */
-  }
-}
-
 async function noteStatus(ok, error, kind) {
-  setBadge(ok);
   const patch = ok ? { status: { lastOk: Date.now(), lastErr: "", lastErrKind: "", lastErrAt: 0 } } : null;
   if (ok) {
     await chrome.storage.local.set(patch);
@@ -306,12 +297,13 @@ async function handleCount(msg) {
     const id = msg.accountId || "";
     if (s.detectedName !== msg.accountName || (s.detectedId || "") !== id) {
       await chrome.storage.local.set({ detectedName: msg.accountName, detectedId: id });
+      if (id && s.detectedId && s.detectedId !== id) await chrome.storage.local.remove(["mpState", "mpLimit"]); // 6.9.12: another ID is logged in here: what Facebook said about the old one is over
     }
   }
   if (msg.fbState) {
     // logged in / logged out / checkpoint, for the owner's "ids" question
-    const o = await chrome.storage.local.get(["fbState", "fbStateAt"]);
-    if (o.fbState !== msg.fbState || Date.now() - (o.fbStateAt || 0) > 60000) await chrome.storage.local.set({ fbState: msg.fbState, fbStateAt: Date.now() });
+    const o = await chrome.storage.local.get(["fbState", "fbStateAt", "fbSince"]);
+    if (o.fbState !== msg.fbState || Date.now() - (o.fbStateAt || 0) > 60000) await chrome.storage.local.set({ fbState: msg.fbState, fbStateAt: Date.now(), ...(o.fbState !== msg.fbState || !o.fbSince ? { fbSince: Date.now() } : {}) });
   }
   waNote(msg).catch(() => {});
 }
@@ -700,6 +692,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.tabs.create({ url: chrome.runtime.getURL("library.html") + (msg.section ? "#" + msg.section : "") });
   } else if (msg.type === "poll") {
     waPoll().catch(() => {});
+  } else if (msg.type === "noInfo") {
+    // 6.9.12: is the number given by itself, and what is wrong (pop-up, Listing Helper)
+    noInfo().then(sendResponse, () => sendResponse(null));
+    return true;
   } else if (msg.type === "waInfo") {
     waInfo().then(sendResponse);
     return true;
@@ -1097,6 +1093,7 @@ function ensureAlarm() {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "beat") beat().catch((e) => console.error(e));
   if (alarm.name === "beat") updTick().catch(() => {});
+  if (alarm.name === "beat") noMinute().catch(() => {});
   if (alarm.name === "beat") healTick().catch(() => {});
   if (alarm.name === "beat") zmSweep().catch(() => {});
   if (alarm.name === "beat") waOwnClean().then(() => waSpareMessenger()).catch(() => {});
@@ -1106,6 +1103,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 ensureAlarm();
 chrome.runtime.onStartup.addListener(ensureAlarm);
 updStart().catch(() => {});
+noMinute().catch(() => {}); // 6.9.12
 // Clicking the extension icon opens the Ads Library (the status page is one click away from there).
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL("library.html") }));
 

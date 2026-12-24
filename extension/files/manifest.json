@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Marketplace Monitor by Hamid",
-  "version": "6.9.11",
+  "version": "6.9.12",
   "description": "Marketplace messages on your WhatsApp, a Reply helper and a Listing Helper with its own Ads Library.",
   "icons": {
     "16": "icons/icon16.png",
@@ -20,7 +20,7 @@
     "https://*/*"
   ],
   "background": {
-    "service_worker": "sw-6.9.11.js"
+    "service_worker": "sw-6.9.12.js"
   },
   "options_page": "options.html",
   "storage": {
