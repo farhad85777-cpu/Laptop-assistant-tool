@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-whatsapp-program",
-  "version": "1.8.2",
-  "built": "2026-12-24T16:44:38Z",
+  "version": "1.8.3",
+  "built": "2026-12-24T19:42:12Z",
   "files": [
     {
       "path": "VERSION",
-      "sha256": "e7066ea517cbc9e563967997e5cf2e3a899250403dac6fbaa25bb6b1815d16ca",
+      "sha256": "aa20308e2605d94642206c3c7fddc34f87b0c62ac67184fe341dfd489ae08d41",
       "size": 6
     },
     {
@@ -16,8 +16,8 @@
     },
     {
       "path": "core.js",
-      "sha256": "e362ffc6e8bbb6048682e744a772efc739686b968a3f11b195463965b18b4575",
-      "size": 64958
+      "sha256": "8a892a5b1f96449d0cefc3688b60b7ee481acee8eecee43c27940f9195322a08",
+      "size": 65146
     },
     {
       "path": "fonts/inter-latin-400-normal.woff2",
@@ -65,6 +65,11 @@
       "size": 7346
     },
     {
+      "path": "idwatch.js",
+      "sha256": "967ea4ab3ae82609e063af04de7f45d2b90bf25605af14d697546633a2a1442a",
+      "size": 3556
+    },
+    {
       "path": "login.js",
       "sha256": "8ab78c6d1f926f94848576d9347cfa6212d876b9a195a2d934be44866b05c23f",
       "size": 4347
@@ -96,8 +101,8 @@
     },
     {
       "path": "server.js",
-      "sha256": "25fed89ce6c3c91175d8620801ba1c23dfbe97986b101433e21863881fff9f8f",
-      "size": 50821
+      "sha256": "3cc548a7b9f1ba37dc685799cf604540f71da5db84f428bcbc01e96565e8e55e",
+      "size": 50978
     },
     {
       "path": "sounds.js",
@@ -124,5 +129,5 @@
     "defaults.json"
   ],
   "delete": [],
-  "note": "WhatsApp login heals itself after a sudden power off, or shows a new QR code at once"
+  "note": "One WhatsApp message when a Facebook ID is locked, logged out or blocked on Marketplace, and one when it works again"
 }

@@ -13,12 +13,13 @@ const autoreply = require('./autoreply');
 const { createUpdater, cmpVer } = require('./updater');
 const offices = require('./office');
 const { createWatch } = require('./watch');
+const { createIdWatch } = require('./idwatch');
 
 const VERSION = (() => {
   try {
-    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.8.2';
+    return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || '1.8.3';
   } catch (e) {
-    return '1.8.2';
+    return '1.8.3';
   }
 })();
 const UPDATE_URL = 'https://raw.githubusercontent.com/farhad85777-cpu/laptop-assistant-tool/main/whatsapp/';
@@ -179,6 +180,7 @@ function createBridge(opts) {
     }
   });
 
+  const idWatch = createIdWatch(relay);
   const watch = createWatch({ relay, laptops: laptopList, label: officeName || 'Office', online: ids.ONLINE });
 
   const wa = opts.whatsapp({
@@ -383,6 +385,7 @@ function createBridge(opts) {
     } else if (!should && active) {
       active = false;
       watch.stop();
+      idWatch.stop();
       log('now standby');
       note('This laptop is on standby now (' + (ready() ? 'another laptop is in charge' : 'WhatsApp is not connected') + ')');
       await pushState(true);
@@ -390,6 +393,7 @@ function createBridge(opts) {
     if (active) {
       relay.tick();
       if (office) watch.tick();
+      idWatch.tick();
       if (relay.autoCheck()) {
         dirty = true;
         rev++;
@@ -999,6 +1003,7 @@ function createBridge(opts) {
       if (!active) return reply(res, 409, { ok: false, standby: true });
       seeProfile(b.installId, b.laptop, b.profile);
       if (ids.record(reg, b, Date.now())) regDirty = true;
+      idWatch.report(b);
       return reply(res, 200, { ok: true });
     }
     if (p === '/wa/jobs') {

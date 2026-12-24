@@ -981,6 +981,7 @@ class Relay {
     drop(s.out, (o) => now - o.at > (o.sent ? 2 * 3600e3 : 2 * DAY)); // not on WhatsApp yet: kept two days
     drop(s.waMap, (w) => now - w.at > KEEP_DAYS * DAY);
     for (const k of Object.keys(s.sys)) if (/^lap:/.test(k) && now - s.sys[k].u > 7 * DAY) (delete s.sys[k], (did = true));
+    for (const k of Object.keys(s.sys)) if (/^id:/.test(k) && now - s.sys[k].u > (s.sys[k].fb || s.sys[k].mp ? 180 : 7) * DAY) (delete s.sys[k], (did = true)); // told problems stay known
     if (s.del) drop(s.del, (at) => now - at > (KEEP_DAYS + 7) * DAY);
     if (s.notes) drop(s.notes, (n) => now - n.u > (KEEP_DAYS + 30) * DAY);
     return did;
