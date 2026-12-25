@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.14",
-  "built": "2026-12-25T10:11:43Z",
+  "version": "6.9.15",
+  "built": "2026-12-25T14:16:30Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "4fc5a534a23518a8939f026115e74a95eac8cfe83c296feed596882f10bc1279",
+      "sha256": "f383154baede3c4ee34f8aac14aed4ad539dfa65d0c5682be6832a5893ab51fe",
       "size": 52412
     },
     {
@@ -111,7 +111,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "1e9c148e6335da5d5b8e0c096cc19bed31ca826e8cdff1d3c81558c88c35eb41",
+      "sha256": "5d702faea49db355bdeec2584631fb7a3ba74cecc3d8b377e0af9294ed912376",
       "size": 1468
     },
     {
@@ -160,8 +160,8 @@
       "size": 21689
     },
     {
-      "path": "sw-6.9.14.js",
-      "sha256": "85527fe2ae428dff3d5c57e69ac69a9ddf963f8e3d98dd122fc486347690fc23",
+      "path": "sw-6.9.15.js",
+      "sha256": "cf8a416b6b1a588c994ab85d4a3422c51cdcdd60b88d4d0d88463688abc80cfe",
       "size": 263
     },
     {
@@ -181,8 +181,8 @@
     },
     {
       "path": "wa.js",
-      "sha256": "f3f88e475c5a33b7486acf961e050e2fdadd2b61121d022ec12b73b74f0126e3",
-      "size": 97546
+      "sha256": "fc4a3a017cd12e201739723b7a155c4c9e13fa6cc6c66f2c6d003b4a984859cf",
+      "size": 97758
     },
     {
       "path": "wasend.js",
@@ -199,5 +199,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.14: replies are checked in the open chat without a second tab, Save to all profiles, 30 IDs per laptop, every ID its own places each day, old dashboard parts removed"
+  "note": "6.9.15: the Ladies office laptops find the WhatsApp program behind the new router (192.168.100.x)"
 }

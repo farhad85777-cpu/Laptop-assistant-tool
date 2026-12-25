@@ -478,8 +478,10 @@ async function waFind() {
   if (Date.now() - (await waGet("waScanAt", 0)) < 2 * 60000) return "";
   await chrome.storage.local.set({ waScanAt: Date.now() });
   const male = mmOffice(cfg.laptopName) === "male";
-  // the male office: the network where its program was found before comes first (the laptop there may have got a new address)
-  if (male) seen.forEach((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h) && nets.push(h.replace(/\.\d+$/, "")));
+  // the network where the program was found before comes first (the laptop there may have got a new address). 6.9.15: in the ladies office too
+  seen.forEach((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h) && nets.push(h.replace(/\.\d+$/, "")));
+  // 6.9.15: the ladies office has a new Huawei router (192.168.100.x): that network is looked through before all others
+  if (!male) nets.unshift("192.168.100");
   ["192.168.1", "192.168.0"].forEach((n) => nets.push(n));
   const list = [];
   Array.from(new Set(nets)).forEach((n) => {
@@ -498,10 +500,10 @@ async function waFind() {
       }
     })
   );
-  if (!result && male) waWide(cfg, use).catch(() => {}); // goes on quietly by itself; nothing waits for it
+  if (!result) waWide(cfg, use).catch(() => {}); // goes on quietly by itself; nothing waits for it
   return result;
 }
-// 6.9.10: the male office may have a router with another network (192.168.100.x ...). When the program is in none of the usual two networks:
+// 6.9.10: an office may have a router with another network (192.168.100.x ...); 6.9.15: both offices look there, not only the male one. When the program is in none of the usual two networks:
 //  1. the usual router addresses of the other common networks are asked once (some 40 tiny questions): the one that answers is this office's network, it is looked through first;
 //  2. if none answers, ONE network per round is looked through, slowly (6 questions at a time), and the next round takes the next one.
 // A round comes every 5 minutes, after a whole turn without success every 30 minutes. The address found is remembered (waUrl, waSeenHosts), then none of this runs any more.
