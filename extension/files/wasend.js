@@ -879,10 +879,16 @@
     if (/couldn.t send|message not sent|failed to send/i.test(lastRow)) return { ok: false, reason: "fberror" };
     if (!seen) return { ok: true, unconfirmed: true };
     // 6.9.10: standing in the chat is not "sent": Facebook draws it at once and sends it afterwards. Wait for Facebook's own word under it (Sent / Delivered / Seen).
+    // 6.9.14: in the person's own open chat (it stays open, so nothing can be cut off half way) no second tab is opened just because no word can be read there:
+    // our answer still stands in the chat, Facebook writes neither "Sending" nor "Couldn't send", and the line to Facebook really works at this moment (see lineWorks).
+    // Only when one of these is not so, a tab of our own looks it up as before.
     let sawSending = false;
     let quietAt = 0;
+    let line = null; // null = not tried yet
+    let doubt = "";
     const t0 = Date.now();
     while (Date.now() - t0 < (sawSending ? 60000 : 20000)) {
+      if (job.pressId && line === null && !sawSending && Date.now() - t0 > 4000) line = await lineWorks();
       const st = fateOf(list(), job.text);
       if (st === "failed") return { ok: false, reason: "fberror" };
       if (st === "sent") return { ok: true, confirmed: "label" };
@@ -892,10 +898,37 @@
       } else if (sawSending) {
         quietAt = quietAt || Date.now();
         if (Date.now() - quietAt > 2500) break; // "Sending" has gone and nothing else is written: looked up on a fresh page
-      }
+      } else if (line) break;
       await sleep(500);
     }
+    if (job.pressId) {
+      if (sawSending && !quietAt) doubt = "still sending after a minute";
+      else if (!(line || (await lineWorks()))) doubt = "slow or no internet";
+      else {
+        await sleep(1500);
+        const end = fateOf(list(), job.text);
+        if (end === "failed") return { ok: false, reason: "fberror" };
+        if (end === "sent") return { ok: true, confirmed: "label" };
+        if (end === "sending") doubt = "still sending";
+        else if (!list() || !unitsOf(list()).slice(-8).some((u) => holdsOurs(u, job.text))) doubt = "the chat was closed or changed";
+        else return { ok: true, confirmed: "open" };
+      }
+      return { ok: true, state: "unknown", doubt: doubt };
+    }
     return { ok: true, state: sawSending && !quietAt ? "sending" : "unknown" };
+  }
+  // Does the line to Facebook work right now? Two empty questions to the page's own site (only the head of an answer, under 1 KB together): both must be answered, each within 3 seconds.
+  async function lineWorks() {
+    for (let i = 0; i < 2; i++) {
+      if (navigator.onLine === false) return false;
+      try {
+        await fetch(location.origin + "/favicon.ico?mm=" + Date.now(), { method: "HEAD", cache: "no-store", credentials: "omit", redirect: "manual", signal: AbortSignal.timeout(3000) });
+      } catch (e) {
+        return false;
+      }
+      if (i === 0) await sleep(1500);
+    }
+    return true;
   }
   // does this unit of the chat hold our answer? (a short answer must be the whole message; what is marked as the customer's never counts)
   const signs = (t) => clean(t).replace(/\s|\ufe0f/g, "");

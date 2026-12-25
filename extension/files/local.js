@@ -90,6 +90,15 @@ async function noClaim(no) {
   await chrome.storage.local.set({ mmNo: { at: Date.now(), okAt: Date.now(), state: "ok", no: r.no } });
   return no > 0 ? "" : "The number comes by itself on this laptop: ID " + r.no + ".";
 }
+// 6.9.14: one change of the Ads Library at a time, in the whole profile (background, Library page, pop-up). Everything here reads the library, changes it and writes it back;
+// two changes in the same moment (settings coming in while somebody saves an ad list) could otherwise undo each other. The browser frees the lock by itself when a page is closed.
+let libQueue = Promise.resolve();
+function libLock(fn) {
+  if (typeof navigator !== "undefined" && navigator.locks && navigator.locks.request) return navigator.locks.request("mmLib", fn);
+  const p = libQueue.then(fn, fn);
+  libQueue = p.catch(() => {});
+  return p;
+}
 async function libLoad() {
   const s = await chrome.storage.local.get([LIB_KEY]);
   let st = s[LIB_KEY];
@@ -100,12 +109,13 @@ async function libLoad() {
   ["ads", "batches", "locations", "posts", "renews"].forEach((k) => {
     if (!Array.isArray(st[k])) st[k] = [];
   });
-  st.settings = Object.assign({ idNo: 0, idTotal: 50, perDay: 6, breakMin: 30, dupDays: 14 }, st.settings || {});
-  if (!st.settings.tot50) {
-    // 6.9.9: a laptop now holds 50 IDs (it was 25). Done once: a number chosen in Settings afterwards stays
-    if (st.settings.idTotal === 25) st.settings.idTotal = 50;
-    st.settings.tot50 = 1;
+  st.settings = Object.assign({ idNo: 0, idTotal: 30, perDay: 6, breakMin: 30, dupDays: 14 }, st.settings || {});
+  if (!st.settings.tot30) {
+    // 6.9.14: a laptop now holds 30 IDs (it was 25, then 50). Done once: a number chosen in Settings afterwards stays
+    if (st.settings.idTotal === 25 || st.settings.idTotal === 50) st.settings.idTotal = 30;
+    st.settings.tot30 = 1;
   }
+  if (st.settings.idNo > st.settings.idTotal) st.settings.idTotal = st.settings.idNo <= 50 ? 50 : 100; // a laptop that really has more IDs
   const who = await chrome.storage.local.get("laptopName");
   st.lap = mmLapNo(who.laptopName || (typeof DEFAULT_CONFIG !== "undefined" ? DEFAULT_CONFIG.laptopName : "")) || 1;
   if (!st.settings.seed) {
@@ -231,13 +241,29 @@ function myLocations(st) {
   const L = shuffled(st.locations, 7919 * (st.lap || 1));
   if (!L.length) return [];
   const n = st.settings.idNo;
-  const total = st.settings.idTotal || 50;
+  const total = st.settings.idTotal || 30;
   // 6.9.9: with 50 IDs the places of ID 1 - 25 stay where they were, 26 - 50 start half way between them
   const p = total === 50 && n ? (n <= 25 ? (n - 1) * 2 : (n - 26) * 2 + 1) : n - 1;
   const at = n ? Math.floor((p * L.length) / total) % L.length : (st.settings.seed || 0) % L.length;
   return L.slice(at).concat(L.slice(0, at));
 }
-function nextLocations(st, count) {
+// 6.9.14: every day each ID has a part of the list for itself (223 places, 30 IDs: 7 or 8 places), and the next day the part after it. So two IDs of a laptop never
+// have the same place on one day, however many ads each of them posts, and all parts are worked through: no place is forgotten. (The profiles need not talk to each other.)
+function myPart(st, now) {
+  const n = st.settings.idNo;
+  const L = shuffled(st.locations, 7919 * (st.lap || 1));
+  const total = Math.max(st.settings.idTotal || 30, n || 0);
+  if (!n || L.length < total) return [];
+  const day = Math.floor((now + 5 * 3600e3) / 864e5); // a day of Pakistan time
+  const w = (n - 1 + day) % total;
+  const part = L.slice(Math.floor((w * L.length) / total), Math.floor(((w + 1) * L.length) / total));
+  let step = Math.floor(part.length / 2) + 1; // with this step every place of the part gets its turn as the first one
+  while (step < part.length && [2, 3, 5, 7].some((q) => step % q === 0 && part.length % q === 0)) step++;
+  const turn = day * step + Math.floor((day + n) / total); // every day it begins with another place, so the last ones of a part get their turn at once
+  return part.map((x, i) => part[(i + turn) % part.length]);
+}
+function nextLocations(st, count, at) {
+  const now = at || Date.now();
   const mine = myLocations(st);
   if (!mine.length) return Array.from({ length: count }, () => "");
   const lastUse = Object.assign({}, st.used); // filled into a form
@@ -249,7 +275,11 @@ function nextLocations(st, count) {
   if (st.run) (st.run.locations || []).forEach((l, i) => !st.run.results[i] && reserved.add(l));
   const rank = (l) => (reserved.has(l) ? 1 : 0);
   // never used first (in this ID's own order), then the one used longest ago
-  const order = mine.map((l, i) => [l, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || (lastUse[a[0]] || 0) - (lastUse[b[0]] || 0) || a[1] - b[1]).map((x) => x[0]);
+  const today = myPart(st, now).filter((l) => rank(l) === 0 && !(lastUse[l] && now - lastUse[l] < 20 * 3600e3));
+  const first = today.map((l, i) => [l, i]).sort((a, b) => (lastUse[a[0]] || 0) - (lastUse[b[0]] || 0) || a[1] - b[1]).map((x) => x[0]);
+  const has = new Set(first);
+  const rest = mine.filter((l) => !has.has(l)).map((l, i) => [l, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || (lastUse[a[0]] || 0) - (lastUse[b[0]] || 0) || a[1] - b[1]).map((x) => x[0]);
+  const order = first.concat(rest);
   const out = [];
   for (let i = 0; i < count; i++) out.push(order[i % order.length]);
   return out;
@@ -353,7 +383,8 @@ function runView(st) {
 }
 
 // ---------- the same answers the dashboard used to give, now from this profile ----------
-async function localExt(method, path, body, cfg) {
+const localExt = (method, path, body, cfg) => libLock(() => localExtNow(method, path, body, cfg));
+async function localExtNow(method, path, body, cfg) {
   const st = await libLoad();
   body = body || {};
   const ok = (o) => Object.assign({ ok: true }, o || {});
@@ -464,7 +495,8 @@ async function localExt(method, path, body, cfg) {
 }
 
 // ---------- Library page actions ----------
-async function libAction(a, cfg) {
+const libAction = (a, cfg) => libLock(() => libActionNow(a, cfg));
+async function libActionNow(a, cfg) {
   const st = await libLoad();
   const ok = (o) => Object.assign({ ok: true }, o || {});
   switch (a.op) {
@@ -585,7 +617,7 @@ async function libAction(a, cfg) {
       if (Array.isArray(f.locations) && f.locations.length) st.locations = f.locations.map((l) => libClean(l, 120)).filter(Boolean);
       if (typeof f.template === "string") st.template = libText(f.template);
       if (f.settings) {
-        if (f.settings.idTotal === 25 && !f.settings.tot50) f.settings.idTotal = 50; // a file of an older version
+        if (!f.settings.tot30 && (f.settings.idTotal === 25 || f.settings.idTotal === 50)) f.settings.idTotal = 30; // a file of an older version
         ["idTotal", "perDay", "breakMin", "dupDays"].forEach((k) => {
           if (f.settings[k] !== undefined) st.settings[k] = libInt(f.settings[k], k === "breakMin" || k === "dupDays" ? 0 : 1, k === "breakMin" ? 600 : 100, st.settings[k]);
         });

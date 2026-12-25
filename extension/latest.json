@@ -1,12 +1,12 @@
 {
   "format": 1,
   "product": "marketplace-monitor-extension",
-  "version": "6.9.13",
-  "built": "2026-12-24T21:55:58Z",
+  "version": "6.9.14",
+  "built": "2026-12-25T10:11:43Z",
   "files": [
     {
       "path": "background.js",
-      "sha256": "d354d439695d55a53033ee0430f5ba76fadd6a2f0df46df8496d9b9bf572250e",
+      "sha256": "4fc5a534a23518a8939f026115e74a95eac8cfe83c296feed596882f10bc1279",
       "size": 52412
     },
     {
@@ -76,8 +76,8 @@
     },
     {
       "path": "idno.js",
-      "sha256": "4bbb2c32290fecc670ecabbfb23041e0d019398d6b7566fdcfec7535e561446a",
-      "size": 7097
+      "sha256": "82e22553669690eec14142fd05f9fc510cc4e78adc0f5a2a9870981f47a55e21",
+      "size": 7169
     },
     {
       "path": "library.html",
@@ -86,23 +86,23 @@
     },
     {
       "path": "library.js",
-      "sha256": "18d4288ae9a69f563c6ff524c65fbbfc8b40ac6fde59fb41f6c5202497940198",
-      "size": 34995
+      "sha256": "53b4ba4a9749878406517f369310daa775e49ec777607a45eefb5756c412e4be",
+      "size": 35894
     },
     {
       "path": "libshare.js",
-      "sha256": "62da6110810f44085519d26350113bb8266d7436b97b10d8308378605610a42c",
-      "size": 9679
+      "sha256": "afea9be3e7d082766b8e2e524a06c1e09832cbb55ef51acff9b7bd792591c679",
+      "size": 12265
     },
     {
       "path": "listing.js",
-      "sha256": "c614b6aaf0bfefc2ac978b296ab313c84af8ac8d545399e4913caf181ec34147",
-      "size": 88738
+      "sha256": "d36017c9a1c91d203e0870c436cefd5863037ff90f6394fbfc4b4e7661847641",
+      "size": 88665
     },
     {
       "path": "local.js",
-      "sha256": "72a20596573006244302f3e132dddff668934fb276301b534769f35be0426615",
-      "size": 28809
+      "sha256": "c4c9fc77b40210201e2887c28ae34d473d5852e06479a6638b9744e5580ab3d8",
+      "size": 31406
     },
     {
       "path": "managed_schema.json",
@@ -111,7 +111,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "cc86076076b49ac6befb4e034881379510cc4fbdaaa500c123f81656f2afec0a",
+      "sha256": "1e9c148e6335da5d5b8e0c096cc19bed31ca826e8cdff1d3c81558c88c35eb41",
       "size": 1468
     },
     {
@@ -121,13 +121,13 @@
     },
     {
       "path": "options.html",
-      "sha256": "7ceb2f9f878366840239f502f61be6e07e910a7861fbdd7432f354634e6db48b",
-      "size": 15932
+      "sha256": "03370d10f08b0205002aff8ac9b12589e82bc546e79ff568e8ee8b1c41f91a22",
+      "size": 16156
     },
     {
       "path": "options.js",
-      "sha256": "0cd6560d5f56556108b98bf9637b793e754d3994484dd2cb5e62e7d7775d2609",
-      "size": 18036
+      "sha256": "1ba3557c1821b9aace6f9f477aa2d68e036bc5ceb06a5bc65b3a144cff4f1845",
+      "size": 18269
     },
     {
       "path": "popup.css",
@@ -151,8 +151,8 @@
     },
     {
       "path": "reply.js",
-      "sha256": "7fb8da954a5b872e4318306f7392624825b6d367852d7893879855e00660b904",
-      "size": 48644
+      "sha256": "8d255dc252714d42ef6ff1cbd0f25f5c0d86468de2be7057242f1e2cacc5ce9a",
+      "size": 48595
     },
     {
       "path": "rq.js",
@@ -160,8 +160,8 @@
       "size": 21689
     },
     {
-      "path": "sw-6.9.13.js",
-      "sha256": "854229edc9d8e305bb7eb8ca618ea0e7f48dca9cc75924ef4ef063dad3b2486b",
+      "path": "sw-6.9.14.js",
+      "sha256": "85527fe2ae428dff3d5c57e69ac69a9ddf963f8e3d98dd122fc486347690fc23",
       "size": 263
     },
     {
@@ -181,13 +181,13 @@
     },
     {
       "path": "wa.js",
-      "sha256": "bf5866ee367d08d107283aa3f39621164f07fb2617760b93216a69dde5542c4f",
-      "size": 97316
+      "sha256": "f3f88e475c5a33b7486acf961e050e2fdadd2b61121d022ec12b73b74f0126e3",
+      "size": 97546
     },
     {
       "path": "wasend.js",
-      "sha256": "e9c70999ac05f4ebf76bcb58ed0e69e2d5d1a34759f558f3d80e92b1506ffebd",
-      "size": 61440
+      "sha256": "67594a2d92ae33c56ac65aa073cad502fd9f46f7be5a4dd07c8ef08782a0e222",
+      "size": 63380
     },
     {
       "path": "zoom.js",
@@ -199,5 +199,5 @@
     "config.js"
   ],
   "delete": [],
-  "note": "6.9.13: Share with all profiles in one click, a different price for every ad and every ID, no old dashboard warning"
+  "note": "6.9.14: replies are checked in the open chat without a second tab, Save to all profiles, 30 IDs per laptop, every ID its own places each day, old dashboard parts removed"
 }

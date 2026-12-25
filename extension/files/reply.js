@@ -597,7 +597,7 @@
     });
     const hb = el("b", {}, "Reply helper");
     h.appendChild(hb);
-    h.appendChild(el("small", {}, data.offline ? "offline copy" : "by Hamid"));
+    h.appendChild(el("small", {}, "by Hamid"));
     const x = keepFocus(el("button", { title: "Make small", "aria-label": "Make small" }, "–"));
     x.onclick = () => {
       collapsed = true;
@@ -651,14 +651,13 @@
       chips.appendChild(c);
     });
     b.appendChild(chips);
-    b.appendChild(el("div", { class: "sec" }, "Customer"));
+    // 6.9.14: "Customer" (status) and "Save order" went to the old dashboard, which is not used any more: not shown
     ui.st = el("div", { class: "st" });
     [["interested", "Interested"], ["deal", "Deal done"], ["not", "Not interested"]].forEach((s) => {
       const btn = keepFocus(el("button", { "data-s": s[0] }, s[1]));
       btn.onclick = () => statusClick(btn.classList.contains("on") ? "" : s[0]);
       ui.st.appendChild(btn);
     });
-    b.appendChild(ui.st);
     const og = keepFocus(el("button", { class: "go" }, "Save order"));
     const form = el("div", { class: "form" });
     og.onclick = () => {
@@ -669,7 +668,6 @@
       if (!ui.oAddr.value) ui.oAddr.value = po.address;
       form.classList.toggle("open");
     };
-    b.appendChild(og);
     const fld = (label, node) => {
       const d = el("div");
       d.appendChild(el("label", {}, label));
@@ -692,7 +690,6 @@
     ui.wa = el("a", { class: "wa", target: "_blank", rel: "noopener" }, "Send on WhatsApp to the manager");
     ui.wa.style.display = "none";
     form.appendChild(ui.wa);
-    b.appendChild(form);
     ui.msg = el("div", { class: "msg", role: "status" });
     b.appendChild(ui.msg);
     b.appendChild(el("div", { class: "ft" }, "You check and press Enter yourself. Nothing is sent automatically."));

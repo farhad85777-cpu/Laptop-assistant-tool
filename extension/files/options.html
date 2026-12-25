@@ -72,27 +72,10 @@
       <div class="row"><div class="k">Laptop</div><div class="v" id="laptop">...</div></div>
       <div class="row"><div class="k">Facebook account</div><div class="v" id="account">...</div></div>
       <div class="row"><div class="k">Facebook tab</div><div class="v" id="tab">...</div></div>
-      <div class="row"><div class="k">Dashboard</div><div class="v" id="server">Checking...</div></div>
       <div class="row"><div class="k">WhatsApp reply</div><div class="v" id="wa">Checking...</div></div>
     </div>
 
     <div class="card" id="smartcard" style="margin-top:16px">
-      <div class="row">
-        <div class="k">Tab refresh</div>
-        <div class="v">
-          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
-            <input id="smart" type="checkbox" checked style="width:auto;margin-top:4px">
-            <span>Smart refresh <small>Facebook tabs are not reloaded every 5 minutes. A tab is refreshed only when it falls asleep, plus one safety refresh. Uses much less internet.</small></span>
-          </label>
-        </div>
-      </div>
-      <div class="row">
-        <div class="k">Safety refresh</div>
-        <div class="v">
-          <input id="safetyMin" type="number" min="5" max="120" step="1" value="20" style="width:84px;margin:0 6px 0 0"> minutes
-          <small id="smartnote">One quiet refresh per tab in this time, spread over the whole period.</small>
-        </div>
-      </div>
       <div class="row">
         <div class="k">Reply typing</div>
         <div class="v">
@@ -176,28 +159,20 @@
         <div class="v">
           <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
             <input id="newtab" type="checkbox" checked style="width:auto;margin-top:4px">
-            <span>Open the Marketplace Selling dashboard in every new tab <small id="newtabnote">When you open a new tab, the Facebook Marketplace Selling dashboard opens by itself, also when a Chrome profile is opened. Tabs that already have an address, restored tabs and pop-ups are left alone.</small></span>
+            <span>Open the Marketplace Selling page in every new tab <small id="newtabnote">When you open a new tab, the Facebook Marketplace Selling page opens by itself, also when a Chrome profile is opened. Tabs that already have an address, restored tabs and pop-ups are left alone.</small></span>
           </label>
           <input id="ntUrl" type="text" placeholder="https://www.facebook.com/marketplace/you/dashboard" spellcheck="false" style="margin-top:8px">
           <small id="newtabstats"></small>
         </div>
       </div>
-      <div class="row"><div class="k">Today</div><div class="v" id="refstats">...</div></div>
       <div class="row"><div class="k">Prices</div><div class="v" id="waprices">...</div></div>
     </div>
 
     <div class="note info" id="hint" hidden><b>Open Facebook</b>Open facebook.com in this Chrome profile. The account name is picked up automatically.</div>
-    <div class="note bad" id="vpn" hidden>
-      <b>The dashboard cannot be reached</b>
-      If this works with the VPN turned OFF but not with the VPN ON, the VPN is blocking your local network.
-      Open the VPN app and turn on <i>Allow LAN</i> / <i>Local network access</i>, or run <i>Check-VPN.bat</i> from the 3-VPN-FIX folder.
-    </div>
 
     <div class="actions">
-      <button class="primary" id="check">Check connection</button>
-      <a href="library.html"><button type="button">Open Ads Library</button></a>
+      <a href="library.html"><button type="button" class="primary">Open Ads Library</button></a>
     </div>
-    <div class="card" id="diag"></div>
 
     <details>
       <summary>Advanced (normally not needed)</summary>
@@ -205,10 +180,6 @@
       <input id="profileName" type="text">
       <label for="laptopName">Laptop name</label>
       <input id="laptopName" type="text">
-      <label for="serverUrl">Dashboard server address <small>You can list more than one, separated by a space. They are tried in order.</small></label>
-      <input id="serverUrl" type="text" autocomplete="off">
-      <label for="apiKey">API key</label>
-      <input id="apiKey" type="text" autocomplete="off">
       <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
         <input id="skipGroups" type="checkbox" checked style="width:auto;margin-top:4px">
         <span>Do not send Messenger group chats to WhatsApp <small>Marketplace chats and one-to-one chats are always sent. Applies at once.</small></span>
@@ -217,13 +188,45 @@
       <textarea id="ignoreChats" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box"></textarea>
       <div class="actions">
         <button id="save">Save</button>
-        <button id="test">Save and test</button>
       </div>
       <div id="msg"></div>
       <label>Reply details <small>For support: what this Chrome profile did last. No message texts.</small></label>
       <pre id="walog" style="white-space:pre-wrap;font-size:12px;line-height:1.5;margin:6px 0 0;color:inherit"></pre>
     </details>
 
+    <!-- 6.9.14: the old dashboard and the switched-off routine refresh are not shown any more. Their fields stay here, unseen, so that saved values are never lost. -->
+    <div hidden style="display:none">
+      <div class="row"><div class="k">Dashboard</div><div class="v" id="server">Checking...</div></div>
+      <div class="row">
+        <div class="k">Tab refresh</div>
+        <div class="v">
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:600">
+            <input id="smart" type="checkbox" checked style="width:auto;margin-top:4px">
+            <span>Smart refresh <small>Facebook tabs are not reloaded every 5 minutes. A tab is refreshed only when it falls asleep, plus one safety refresh. Uses much less internet.</small></span>
+          </label>
+        </div>
+      </div>
+      <div class="row">
+        <div class="k">Safety refresh</div>
+        <div class="v">
+          <input id="safetyMin" type="number" min="5" max="120" step="1" value="20" style="width:84px;margin:0 6px 0 0"> minutes
+          <small id="smartnote">One quiet refresh per tab in this time, spread over the whole period.</small>
+        </div>
+      </div>
+      <div class="row"><div class="k">Today</div><div class="v" id="refstats">...</div></div>
+    <div class="note bad" id="vpn" hidden>
+      <b>The dashboard cannot be reached</b>
+      If this works with the VPN turned OFF but not with the VPN ON, the VPN is blocking your local network.
+      Open the VPN app and turn on <i>Allow LAN</i> / <i>Local network access</i>, or run <i>Check-VPN.bat</i> from the 3-VPN-FIX folder.
+    </div>
+      <button class="primary" id="check">Check connection</button>
+    <div class="card" id="diag"></div>
+      <label for="serverUrl">Dashboard server address <small>You can list more than one, separated by a space. They are tried in order.</small></label>
+      <input id="serverUrl" type="text" autocomplete="off">
+      <label for="apiKey">API key</label>
+      <input id="apiKey" type="text" autocomplete="off">
+        <button id="test">Save and test</button>
+    </div>
     <div class="ver" id="ver"></div>
     <div class="ver">Marketplace Monitor by Hamid &middot; Support: <a href="https://wa.me/923126293929" target="_blank" rel="noopener">0312-6293929</a></div>
   </div>

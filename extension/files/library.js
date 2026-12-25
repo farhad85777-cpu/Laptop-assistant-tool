@@ -199,6 +199,10 @@
     if (m && m.type === "libBusy" && document.querySelector(".modal")) send(true);
   });
   chrome.storage.onChanged.addListener((ch, area) => {
+    if (area === "local" && ch.libSetInfo && ch.libSetInfo.newValue && section === "settings" && !document.querySelector(".modal")) {
+      render();
+      return toast("New settings received" + (ch.libSetInfo.newValue.by ? " from " + ch.libSetInfo.newValue.by : ""));
+    }
     if (area !== "local" || !ch.libSyncInfo || !ch.libSyncInfo.newValue || section !== "ads" || document.querySelector(".modal")) return;
     render();
     toast("New ads received" + (ch.libSyncInfo.newValue.by ? " from " + ch.libSyncInfo.newValue.by : ""));
@@ -574,12 +578,20 @@
     tpl.value = lib.template;
     add(c, r1, r2, field("Default description", tpl, "{price}, {location} and {name} are filled in automatically"));
     const save = el("button", { class: "btn primary", style: "margin-top:16px" }, "Save settings");
-    save.onclick = async () => {
+    const all = el("button", { class: "btn", style: "margin:16px 0 0 10px" }, "Save to all profiles on this laptop");
+    const doSave = async (every) => {
       const r = await libAction({ op: "saveSettings", settings: { idNo: Number(idNo.value) === shownNo ? undefined : Number(idNo.value), idTotal: Number(total.value), perDay: Number(per.value), breakMin: Number(brk.value), dupDays: Number(dup.value) }, template: tpl.value });
-      toast(r.ok ? "Settings saved" : r.error);
+      if (!r.ok || !every) toast(r.ok ? "Settings saved" : r.error);
+      else {
+        all.disabled = true;
+        const a = await settingsToAll();
+        toast(a.ok ? "Saved - every profile on this laptop gets these settings within a minute" : a.error);
+      }
       render();
     };
-    c.appendChild(save);
+    save.onclick = () => doSave(false);
+    all.onclick = () => doSave(true);
+    add(c, save, all, el("div", { class: "help" }, "\"Save to all profiles\" gives these settings and the default description to every profile on this laptop. The ID number, ads and posted list of each profile stay its own."));
     main.appendChild(c);
     renderNumbers();
   }

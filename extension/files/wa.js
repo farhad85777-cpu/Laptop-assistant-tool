@@ -1763,6 +1763,7 @@ async function waProve(job, tabId, out, mayResend) {
 // the answer was typed in a tab of the person: that tab is never loaded anew. A tab of our own looks whether Facebook has the message; it is never written a second time here
 async function waProveOpen(job, out) {
   let tab = null;
+  waDbg({}, "Reply #" + (job.code || "?") + " was written in the open chat, but it is not certain that it went (" + ((out && out.doubt) || "the page gave no answer") + "): looked up in a tab of its own"); // 6.9.14: only in doubt
   try {
     await waOwnClean(0);
     const fb = await chrome.tabs.query({ url: FB_URLS });

@@ -26,11 +26,12 @@ async function noTick(force) {
     noBusy = false;
   }
 }
-async function noTake(no) {
+const noTake = (no) => libLock(() => noTakeNow(no));
+async function noTakeNow(no) {
   const st = await libLoad(); // read again right before it is written
   if (st.settings.idNo === no) return;
   st.settings.idNo = no;
-  if (no > st.settings.idTotal) st.settings.idTotal = 100;
+  if (no > st.settings.idTotal) st.settings.idTotal = no <= 50 ? 50 : 100;
   await libSave(st);
 }
 

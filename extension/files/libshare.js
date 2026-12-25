@@ -8,9 +8,9 @@ const SHARE_URL = "http://127.0.0.1:3791/ext/share";
 const SHARE_MAX = 60 * 1024 * 1024;
 
 // a question to the Assistant. { code: 0 } = not there
-async function shareAsk(q, body, ms) {
+async function shareAsk(q, body, ms, url) {
   try {
-    const r = await fetch(SHARE_URL + q, { method: "POST", headers: { "Content-Type": "application/json" }, body: body || "", cache: "no-store", signal: AbortSignal.timeout(ms || 4000) });
+    const r = await fetch((url || SHARE_URL) + q, { method: "POST", headers: { "Content-Type": "application/json" }, body: body || "", cache: "no-store", signal: AbortSignal.timeout(ms || 4000) });
     return { code: r.status, data: r.ok ? await r.json() : null };
   } catch (e) {
     return { code: 0, data: null };
@@ -98,8 +98,44 @@ function pullFolder(force) {
   if (!folderPulling) folderPulling = pullBoth(force).finally(() => (folderPulling = null));
   return folderPulling;
 }
+// ---------- 6.9.14: the settings of the Ads Library for all profiles of this laptop (Laptop Assistant 1.8.4+) ----------
+// Only the settings and the default description: ads, ID number, places and posted list of the other profiles stay as they are.
+const SETS_URL = "http://127.0.0.1:3791/ext/shareset";
+const SETS_KEYS = ["idTotal", "perDay", "breakMin", "dupDays"];
+async function settingsToAll() {
+  const st = await libLoad();
+  const who = await chrome.storage.local.get(["profileName", "detectedName", "installId"]);
+  const settings = {};
+  SETS_KEYS.forEach((k) => (settings[k] = st.settings[k]));
+  const at = Date.now();
+  const body = JSON.stringify({ format: "marketplace-monitor-settings", settings: settings, template: st.template, sharedAt: at, sharedBy: who.profileName || who.detectedName || "" });
+  const r = await shareAsk("?a=put&i=" + encodeURIComponent(who.installId || "") + "&ads=0", body, 8000, SETS_URL);
+  if (!r.data || !r.data.ok) return { ok: false, error: r.code === 404 ? "Saved here only: the Laptop Assistant of this laptop needs its update (1.8.4) first." : "Saved here only: the Laptop Assistant does not answer. Start it and press the button again." };
+  await chrome.storage.local.set({ libSetRev: r.data.rev, libSetAt: at });
+  return { ok: true };
+}
+async function pullSettings() {
+  const info = (await shareAsk("?a=info", "", 4000, SETS_URL)).data;
+  if (!info || !info.ok || !info.rev) return false;
+  const s = await chrome.storage.local.get(["libSetRev", "installId"]);
+  if (info.rev === s.libSetRev) return false;
+  const f = (await shareAsk("?a=get&rev=" + info.rev, "", 8000, SETS_URL)).data;
+  if (!f || f.format !== "marketplace-monitor-settings" || !f.settings) return false;
+  const settings = {};
+  SETS_KEYS.forEach((k) => f.settings[k] !== undefined && (settings[k] = f.settings[k]));
+  const r = await libAction({ op: "saveSettings", settings: settings, template: typeof f.template === "string" ? f.template : undefined });
+  if (!r.ok) return false;
+  await chrome.storage.local.set({ libSetRev: info.rev, libSetAt: Number(f.sharedAt) || 0, libSetInfo: { at: Date.now(), by: String(f.sharedBy || "").slice(0, 60) } });
+  return true;
+}
 async function pullBoth(force) {
   const a = await pullAssistant(force);
+  if (a.imported) {
+    // ads that were shared BEFORE the settings were saved for all bring older settings with them: the newer settings are put back
+    const s = await chrome.storage.local.get(["libSetAt", "libSyncAt"]);
+    if (s.libSetAt && s.libSetAt > (s.libSyncAt || 0)) await chrome.storage.local.remove("libSetRev");
+  }
+  await pullSettings().catch(() => false);
   if (a.imported || a.later || (!a.ok && !a.none)) return a;
   const f = await pullFolderNow(force); // something saved in the folder after that
   if (f.imported || (!f.ok && !f.none)) return f;

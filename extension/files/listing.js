@@ -857,7 +857,7 @@
     hd.appendChild(x);
     p.appendChild(hd);
     const tabs = el("div", { class: "tabs", role: "tablist" });
-    [["batch", "Post ads"], ["today", "Today"], ["renew", "Renew"], ["score", "My score"]].forEach((tb) => {
+    [["batch", "Post ads"], ["today", "Today"], ["renew", "Renew"]].forEach((tb) => {
       const b = el("button", { role: "tab", "aria-selected": String(tab === tb[0]) }, tb[1]);
       b.onclick = () => {
         tab = tb[0];
@@ -899,7 +899,7 @@
       "Ads Library (button at the top): choose the photos, write the titles line by line and the first price. Use Backup there to copy them to your other profiles.",
       "Post ads: choose your ads and press Start. Each ad is filled for you - check it and press Publish yourself, then the next one fills by itself.",
       "Today: see every ad this ID posted today, with times.",
-      "Renew: open your Selling page and renew your ads one by one. My score: your rating, rank and attendance today."
+      "Renew: open your Selling page and renew your ads one by one."
     ].forEach((s) => ol.appendChild(el("li", {}, s)));
     g.appendChild(ol);
     const b = el("button", { class: "go" }, "Got it - start");

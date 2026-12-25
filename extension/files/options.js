@@ -48,7 +48,8 @@ function refreshStatus() {
     if (!info) return;
     $("ver").textContent = "Version " + info.version + (info.managed ? "  -  settings supplied by your administrator" : "");
 
-    show("laptop", { main: info.laptop }, "ok");
+    if ((info.status || {}).lastErrKind === "config") show("laptop", { main: "Wrong extension folder", small: "This is the empty template folder. Remove it and load the folder of this laptop (for example Laptop-01)." }, "bad");
+    else show("laptop", { main: info.laptop }, "ok");
 
     if (info.profileSource === "manual") {
       show("account", { main: info.profile, small: "typed manually" }, "ok");
